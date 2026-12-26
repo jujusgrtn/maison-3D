@@ -1,7 +1,7 @@
 /* Champs réutilisés par les panneaux : pas à pas, choix, nuanciers. */
-import { finGroupe, prevenir } from './etat.js';
-import { MATIERES, NEUTRES, PALETTE_BOIS, REVETEMENTS, USAGES, apercuRevetement, bicolore, tailleCarreau } from './matieres.js';
-import { revetementNeuf } from './finitions.js';
+import { finGroupe, prevenir } from './etat.js?v=14';
+import { MATIERES, NEUTRES, PALETTE_BOIS, REVETEMENTS, USAGES, apercuRevetement, bicolore, tailleCarreau } from './matieres.js?v=14';
+import { revetementNeuf } from './finitions.js?v=14';
 
 export const $ = (id) => document.getElementById(id);
 export const fmt = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });

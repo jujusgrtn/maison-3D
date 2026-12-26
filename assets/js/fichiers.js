@@ -1,6 +1,6 @@
 /* Téléchargements : tout est créé sur l'appareil. */
-import { etat } from './etat.js';
-import { el } from './champs.js';
+import { etat } from './etat.js?v=14';
+import { el } from './champs.js?v=14';
 
 export function nomFichier(ext) {
   const base = etat.projet.nom.normalize('NFD').replace(/[^\w -]/g, '').trim().replace(/\s+/g, '-').toLowerCase();

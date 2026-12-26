@@ -1,22 +1,22 @@
 /* Interface : barre du haut, onglets, réglages du plan, fenêtre projet. */
-import { COTES, NOMS_COTES, OUVERTURES, deplacerMur, dimensions, ligne, portions, resoudre } from './plan.js';
+import { COTES, NOMS_COTES, OUVERTURES, deplacerMur, dimensions, ligne, portions, resoudre } from './plan.js?v=14';
 import {
   annuler, charger, choisir, ecouter, etat, finGroupe, meubleActif, modifier, niveauActif, ouvertureActive,
   peutAnnuler, peutRetablir, pieceActive, prevenir, retablir
-} from './etat.js';
+} from './etat.js?v=14';
 import {
   basculerMurs, basculerSoir, cadrer, capturer, changerVue, ecouterFoyer, ecouterMurs, ecouterOuverture, ecouterPiece, ecouterTaille, entrer, manette, pieceVisitee, piecesVisitables, reconstruire
-} from './vue.js';
-import { ajouterVersion, listerVersions, supprimerVersion } from './stockage.js';
-import { valider } from './schema.js';
-import { DEMO } from './demo.js';
-import { $, actionsPas, choix, continu, dire, el, fmt1, ouvrirSection, pas, segments, titre } from './champs.js';
-import { panneauFinitions, reglagesOuverture } from './panneau-finitions.js';
-import { COULISSES } from './finitions.js';
-import { initMeubles, panneauCatalogue, panneauMeuble } from './panneau-meubles.js';
-import { agencementOuvert, boutonAgencement, panneauAgencement } from './panneau-agencement.js';
-import { panneauListe } from './panneau-liste.js';
-import { telecharger, nomFichier } from './fichiers.js';
+} from './vue.js?v=14';
+import { ajouterVersion, listerVersions, supprimerVersion } from './stockage.js?v=14';
+import { inconnus, valider } from './schema.js?v=14';
+import { DEMO } from './demo.js?v=14';
+import { $, actionsPas, choix, continu, dire, el, fmt1, ouvrirSection, pas, segments, titre } from './champs.js?v=14';
+import { panneauFinitions, reglagesOuverture } from './panneau-finitions.js?v=14';
+import { COULISSES } from './finitions.js?v=14';
+import { initMeubles, panneauCatalogue, panneauMeuble } from './panneau-meubles.js?v=14';
+import { agencementOuvert, boutonAgencement, panneauAgencement } from './panneau-agencement.js?v=14';
+import { panneauListe } from './panneau-liste.js?v=14';
+import { telecharger, nomFichier } from './fichiers.js?v=14';
 
 /* ---------- panneau ---------- */
 function panneauNiveau() {
@@ -315,6 +315,8 @@ async function importer(fichier) {
     let donnees;
     try { donnees = JSON.parse(await fichier.text()); } catch { throw new Error('Ce fichier n\u2019est pas un JSON lisible.'); }
     const nouveau = valider(donnees);
+    const n = inconnus(donnees);
+    if (n) throw new Error(`Ce fichier contient ${n} meuble${n > 1 ? 's' : ''} que cette version du site ne connaît pas. Recharge la page, puis importe-le à nouveau.`);
     $('fenetre-projet').close();
     if (memeMaison(nouveau)) {
       // simple mise à jour du plan : on garde les choix déjà faits

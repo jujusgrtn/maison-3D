@@ -1,14 +1,14 @@
 /* Affichage : caméras, gestes, visite à pied, étiquettes et capture d'image. */
 import * as THREE from '../vendor/three/three.min.js';
 import { OrbitControls } from '../vendor/three/three.min.js';
-import { COTES, DEMI, dimensions, elevation, foyer, horizontal, ligne, net, resoudre, tremies } from './plan.js';
-import { construire, detruire, emprise } from './scene.js';
-import { choisir, etat, meubleActif, modifier, niveauActif, pieceActive } from './etat.js';
-import { creerReflets, purger } from './matieres.js';
-import { modele } from './catalogue.js';
-import { chaqueObjet, lampes, majMobilier, objetDe, situer } from './mobilier.js';
-import { altitude, amener, attacher, bornesTaille, demi, position, suivre } from './placement.js';
-import { initVignettes } from './vignettes.js';
+import { COTES, DEMI, dimensions, elevation, foyer, horizontal, ligne, net, resoudre, tremies } from './plan.js?v=14';
+import { construire, detruire, emprise } from './scene.js?v=14';
+import { choisir, etat, meubleActif, modifier, niveauActif, pieceActive } from './etat.js?v=14';
+import { creerReflets, purger } from './matieres.js?v=14';
+import { modele } from './catalogue.js?v=14';
+import { chaqueObjet, lampes, majMobilier, objetDe, situer } from './mobilier.js?v=14';
+import { altitude, amener, attacher, bornesTaille, demi, position, suivre } from './placement.js?v=14';
+import { initVignettes } from './vignettes.js?v=14';
 
 const FOND = '#e6ebea';
 const CIEL = '#cfe2ec';

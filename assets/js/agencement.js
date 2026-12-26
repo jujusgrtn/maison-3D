@@ -1,9 +1,9 @@
 /* Réorganisation d'une pièce : cherche plusieurs dispositions avec les meubles déjà choisis.
    Tout est calculé ici, sur l'appareil. Aucun meuble n'est ajouté, retiré ou redimensionné.
    Repère : coin haut gauche de la pièce, en mètres. */
-import { modele } from './catalogue.js';
-import { horizontal, ligne, net, resoudre, tremies } from './plan.js';
-import { ROT, altitude, attacher, coteDe, demi, position, surHotte } from './placement.js';
+import { modele } from './catalogue.js?v=14';
+import { horizontal, ligne, net, resoudre, tremies } from './plan.js?v=14';
+import { ROT, altitude, attacher, coteDe, demi, position, surHotte } from './placement.js?v=14';
 
 const RAD = Math.PI / 180;
 const COTES = ['N', 'E', 'S', 'O'];

@@ -1,14 +1,14 @@
 /* Onglet Meubles : catalogue, ajout, fiche d'un meuble et ses commandes. */
-import { choisir, etat, finGroupe, meubleActif, modifier, niveauActif, prevenir } from './etat.js';
-import { CATALOGUE, NOMS_RAYONS, PARTIES, RAYONS, choixPartie, fabriquer, modele } from './catalogue.js';
-import { MATIERES } from './matieres.js';
-import { finitions } from './finitions.js';
-import { ajuster, altitude, amener, attacher, bornesTaille, demi, pieceDe, placer, position, suivre } from './placement.js';
-import { vignette } from './vignettes.js';
-import { bouger, centreMeuble } from './vue.js';
-import { objetDe } from './mobilier.js';
-import { verrouiller } from './panneau-agencement.js';
-import { $, choix, dire, el, nuancier, pas, pendant, titre } from './champs.js';
+import { choisir, etat, finGroupe, meubleActif, modifier, niveauActif, prevenir } from './etat.js?v=14';
+import { CATALOGUE, NOMS_RAYONS, PARTIES, RAYONS, choixPartie, fabriquer, modele } from './catalogue.js?v=14';
+import { MATIERES } from './matieres.js?v=14';
+import { finitions } from './finitions.js?v=14';
+import { ajuster, altitude, amener, attacher, bornesTaille, demi, pieceDe, placer, position, suivre } from './placement.js?v=14';
+import { vignette } from './vignettes.js?v=14';
+import { bouger, centreMeuble } from './vue.js?v=14';
+import { objetDe } from './mobilier.js?v=14';
+import { verrouiller } from './panneau-agencement.js?v=14';
+import { $, choix, dire, el, nuancier, pas, pendant, titre } from './champs.js?v=14';
 
 let outils = { pieceCourante: () => null, montrer: () => {} };
 const cm = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 });

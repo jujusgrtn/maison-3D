@@ -4,10 +4,10 @@
 import * as THREE from '../vendor/three/three.min.js';
 import {
   COTES, DALLE, DEMI, FACADE, brut, elevation, horizontal, ligne, foyer, murs, net, percer, resoudre, tremies, volee
-} from './plan.js';
-import { fusionner, geoBoite } from './atelier.js';
-import { matiere, revetement } from './matieres.js';
-import { finiOuverture, finitions, finiCheminee } from './finitions.js';
+} from './plan.js?v=14';
+import { fusionner, geoBoite } from './atelier.js?v=14';
+import { matiere, revetement } from './matieres.js?v=14';
+import { finiOuverture, finitions, finiCheminee } from './finitions.js?v=14';
 
 /* ---------- matières ---------- */
 function textureSol() {

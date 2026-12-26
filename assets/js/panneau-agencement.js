@@ -1,11 +1,11 @@
 /* Proposer d'autres dispositions pour la pièce, avec les meubles déjà choisis. */
-import { choisir, etat, modifier, niveauActif, prevenir } from './etat.js';
-import { chercher, meublesPrincipaux } from './agencement.js';
-import { choixPartie, modele } from './catalogue.js';
-import { finitions } from './finitions.js';
-import { OUVERTURES, net, resoudre } from './plan.js';
-import { objetDe } from './mobilier.js';
-import { dire, el, section, titre } from './champs.js';
+import { choisir, etat, modifier, niveauActif, prevenir } from './etat.js?v=14';
+import { chercher, meublesPrincipaux } from './agencement.js?v=14';
+import { choixPartie, modele } from './catalogue.js?v=14';
+import { finitions } from './finitions.js?v=14';
+import { OUVERTURES, net, resoudre } from './plan.js?v=14';
+import { objetDe } from './mobilier.js?v=14';
+import { dire, el, section, titre } from './champs.js?v=14';
 
 const copie = (v) => JSON.parse(JSON.stringify(v));
 const EAU = new Set(['Évier', 'Meuble vasque', 'WC', 'Douche', 'Baignoire']);

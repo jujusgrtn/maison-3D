@@ -1,6 +1,6 @@
 /* Images du catalogue, fabriquées à la demande par le moteur 3D de l'app. */
 import * as THREE from '../vendor/three/three.min.js';
-import { fabriquer } from './catalogue.js';
+import { fabriquer } from './catalogue.js?v=14';
 
 const T = 192;
 let renderer = null;

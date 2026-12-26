@@ -1,12 +1,12 @@
 /* Onglet Finitions : murs, sols, plafond, plinthes, portes, interrupteurs, robinets, cuisine. */
-import { etat, modifier, niveauActif, prevenir } from './etat.js';
-import { COTES, FORMES_CHEMINEE, NOMS_COTES, net, resoudre } from './plan.js';
+import { etat, modifier, niveauActif, prevenir } from './etat.js?v=14';
+import { COTES, FORMES_CHEMINEE, NOMS_COTES, net, resoudre } from './plan.js?v=14';
 import {
   AMBIANCES, FACADES, INTERRUPTEURS, PARTIES_CHEMINEE, PLINTHES, POIGNEES, POIGNEES_CUISINE, PORTES, finiCheminee, finiOuverture, finitions, revetementNeuf
-} from './finitions.js';
-import { choix, choixRevetement, couleurs, dire, el, nuancier, pas, section, segments } from './champs.js';
-import { NEUTRES } from './matieres.js';
-import { modele } from './catalogue.js';
+} from './finitions.js?v=14';
+import { choix, choixRevetement, couleurs, dire, el, nuancier, pas, section, segments } from './champs.js?v=14';
+import { NEUTRES } from './matieres.js?v=14';
+import { modele } from './catalogue.js?v=14';
 
 let murVise = 'tous';
 const copie = (v) => JSON.parse(JSON.stringify(v));

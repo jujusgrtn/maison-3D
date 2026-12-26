@@ -79,6 +79,8 @@ assets/vendor/       Three.js
 assets/fonts/        police Bricolage Grotesque
 ```
 
+Les fichiers sont appelés avec un numéro de version (`?v=14`). Il change à chaque mise à jour du site, pour que le navigateur ne mélange pas anciens et nouveaux fichiers.
+
 ## Crédits
 
 - [Three.js](https://threejs.org), licence MIT

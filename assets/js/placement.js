@@ -1,7 +1,7 @@
 /* Pose des meubles : murs, voisins, hauteur, recherche d'une place libre.
    La position d'un meuble est mesurée depuis le coin haut gauche de sa pièce. */
-import { modele } from './catalogue.js';
-import { brut, foyer, horizontal, ligne, net, resoudre, tremies } from './plan.js';
+import { modele } from './catalogue.js?v=14';
+import { brut, foyer, horizontal, ligne, net, resoudre, tremies } from './plan.js?v=14';
 
 const RAD = Math.PI / 180;
 export const ROT = { N: 0, S: 180, O: 90, E: -90 };

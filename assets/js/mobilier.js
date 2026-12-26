@@ -1,9 +1,9 @@
 /* Affichage des meubles : un objet par meuble, reconstruit seulement s'il change. */
 import * as THREE from '../vendor/three/three.min.js';
-import { fabriquer, modele } from './catalogue.js';
-import { finitions } from './finitions.js';
-import { elevation } from './plan.js';
-import { altitude, pieceDe, position, surHotte } from './placement.js';
+import { fabriquer, modele } from './catalogue.js?v=14';
+import { finitions } from './finitions.js?v=14';
+import { elevation } from './plan.js?v=14';
+import { altitude, pieceDe, position, surHotte } from './placement.js?v=14';
 
 const objets = new Map();
 let ombre = null;

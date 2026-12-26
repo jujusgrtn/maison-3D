@@ -1,7 +1,7 @@
 /* Catalogue : la liste des modèles, leurs dimensions et leurs matières de départ. */
-import { Atelier } from './atelier.js';
-import { FABRIQUE } from './meubles.js';
-import { estSpecial, matiere, special } from './matieres.js';
+import { Atelier } from './atelier.js?v=14';
+import { FABRIQUE } from './meubles.js?v=14';
+import { estSpecial, matiere, special } from './matieres.js?v=14';
 
 export const RAYONS = [
   ['salon', 'Salon'], ['cuisine', 'Cuisine'], ['repas', 'Salle à manger'], ['chambre', 'Chambres'], ['bain', 'Salle de bain'],

@@ -1,11 +1,11 @@
 /* Point d'entrée. */
-import { DEMO } from './demo.js';
-import { charger, ecouter, etat } from './etat.js';
-import { valider } from './schema.js';
-import { demanderPersistance, ecrireCourant, lireCourant } from './stockage.js';
-import { dire } from './champs.js';
-import { AIDES, glisserMur, initUI } from './ui.js';
-import { dessiner, initVue } from './vue.js';
+import { DEMO } from './demo.js?v=14';
+import { charger, ecouter, etat } from './etat.js?v=14';
+import { valider } from './schema.js?v=14';
+import { demanderPersistance, ecrireCourant, lireCourant } from './stockage.js?v=14';
+import { dire } from './champs.js?v=14';
+import { AIDES, glisserMur, initUI } from './ui.js?v=14';
+import { dessiner, initVue } from './vue.js?v=14';
 
 function repli(message) {
   const p = document.createElement('p');

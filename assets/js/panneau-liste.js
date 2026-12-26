@@ -1,13 +1,13 @@
 /* Onglet Liste : tout ce qui a été choisi, pièce par pièce, avec les surfaces. */
-import { choisir, etat, prevenir } from './etat.js';
-import { COTES, dimensions, horizontal, net, resoudre } from './plan.js';
-import { DETAILS, PARTIES, choixPartie, modele } from './catalogue.js';
-import { decrire, decrireRevetement } from './matieres.js';
-import { INTERRUPTEURS, PARTIES_CHEMINEE, PLINTHES, POIGNEES, PORTES, finiCheminee, finiOuverture, finitions } from './finitions.js';
-import { objetDe } from './mobilier.js';
-import { dire, el, fmt1, titre } from './champs.js';
-import { nomFichier, telecharger } from './fichiers.js';
-import { tailleCm } from './panneau-meubles.js';
+import { choisir, etat, prevenir } from './etat.js?v=14';
+import { COTES, dimensions, horizontal, net, resoudre } from './plan.js?v=14';
+import { DETAILS, PARTIES, choixPartie, modele } from './catalogue.js?v=14';
+import { decrire, decrireRevetement } from './matieres.js?v=14';
+import { INTERRUPTEURS, PARTIES_CHEMINEE, PLINTHES, POIGNEES, PORTES, finiCheminee, finiOuverture, finitions } from './finitions.js?v=14';
+import { objetDe } from './mobilier.js?v=14';
+import { dire, el, fmt1, titre } from './champs.js?v=14';
+import { nomFichier, telecharger } from './fichiers.js?v=14';
+import { tailleCm } from './panneau-meubles.js?v=14';
 
 /** Surfaces utiles pour acheter peinture, sol et plinthes. */
 function mesures(niveau, piece) {

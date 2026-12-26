@@ -1,9 +1,9 @@
 /* Contrôle des fichiers importés. Rien n'est repris tel quel : chaque champ
    attendu est vérifié puis recopié, le reste est ignoré. */
-import { COTES, FORMES_CHEMINEE, OUVERTURES, coherent } from './plan.js';
-import { MATIERES, REVETEMENTS } from './matieres.js';
-import { PARTIES, modele } from './catalogue.js';
-import { COULISSES, PARTIES_CHEMINEE, FACADES, INTERRUPTEURS, PLINTHES, POIGNEES, POIGNEES_CUISINE, PORTES } from './finitions.js';
+import { COTES, FORMES_CHEMINEE, OUVERTURES, coherent } from './plan.js?v=14';
+import { MATIERES, REVETEMENTS } from './matieres.js?v=14';
+import { PARTIES, modele } from './catalogue.js?v=14';
+import { COULISSES, PARTIES_CHEMINEE, FACADES, INTERRUPTEURS, PLINTHES, POIGNEES, POIGNEES_CUISINE, PORTES } from './finitions.js?v=14';
 
 const FORMAT = 'amenagement-maison';
 
@@ -79,6 +79,12 @@ function lireCheminee(v) {
   if (parmi(FORMES_CHEMINEE, v.forme)) f.forme = v.forme;
   if (Object.keys(mat).length) f.mat = mat;
   return Object.keys(f).length ? f : null;
+}
+
+/** Nombre de meubles que cette version de l'app ne sait pas afficher. */
+export function inconnus(brut) {
+  const niveaux = brut && Array.isArray(brut.niveaux) ? brut.niveaux : [];
+  return niveaux.flatMap((n) => (n && Array.isArray(n.meubles) ? n.meubles : [])).filter((m) => m && !modele(m.modele)).length;
 }
 
 export function valider(brut) {

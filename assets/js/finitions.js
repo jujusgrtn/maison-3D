@@ -1,5 +1,5 @@
 /* Finitions : réglages de départ, choix proposés et ambiances prêtes à l'emploi. */
-import { REVETEMENTS } from './matieres.js';
+import { REVETEMENTS } from './matieres.js?v=14';
 
 const L = (c) => ({ m: 'laque', c });
 export const PORTES = { pleine: 'Lisse', panneaux: 'Moulurée', vitree: 'Vitrée', verriere: 'Verrière', cannage: 'Cannage', lames: 'Rainurée' };
