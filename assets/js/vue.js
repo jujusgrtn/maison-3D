@@ -239,7 +239,8 @@ function visibilites() {
     for (const f of g.facades) for (const o of f.objets) o.visible = true;
   });
   mobilier.forEach((g, i) => { g.visible = i === etat.niveau; });
-  chaqueObjet((o) => { o.racine.visible = true; });
+  // un coffrage de plafond cacherait la cuisine vue d'en haut
+  chaqueObjet((o, id) => { o.racine.visible = v === 'visite' || !o.mod.voileHaut || id === etat.meuble; });
   terrain.visible = v === 'visite';
   scene.background.set(v === 'visite' ? CIEL : FOND);
   ctlPlan.enabled = v === 'dessus' && !glisse;

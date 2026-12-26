@@ -296,6 +296,50 @@ function porteBattante(t, e) {
   return g;
 }
 
+/** Place des vantaux coulissants le long du mur, fermés ou ouverts. */
+function vantauxCoulissants(t) {
+  const { coulisse, ouvert, gonds } = t.ouverture;
+  const k = 0.045;
+  const [a0, a1] = [t.a0 + k, t.a1 - k];
+  const n = t.a1 - t.a0 > 0.75 ? 2 : 1;
+  const l = n === 2 ? (a1 - a0) / 2 + 0.03 : a1 - a0;
+  const fin = gonds === 'fin'; // côté où les vantaux se rangent
+  const v = n === 2 ? [[a0, a0 + l], [a1 - l, a1]] : [[a0, a1]];
+  if (!ouvert) return { v, l, fin };
+  if (coulisse === 'galandage') return { v: v.map((_, i) => (fin ? [a1 - 0.05 - i * 0.02, a1] : [a0, a0 + 0.05 + i * 0.02])), l, fin, range: true };
+  return { v: n === 2 ? v.map(() => (fin ? [a1 - l, a1] : [a0, a0 + l])) : v, l, fin };
+}
+/** Porte-fenêtre ou fenêtre coulissante : deux vantaux vitrés sur deux rails. */
+function coulissante(t, e, m, pm) {
+  const g = new THREE.Group();
+  const h = t.horiz;
+  const ext = -t.vers;
+  const [y0, y1] = [e + t.allege, e + t.haut];
+  const { v, fin, range } = vantauxCoulissants(t);
+  const d = (q) => t.c + ext * q;
+  cadre(g, t, e, m, d(-0.01), d(0.085), 0.045);
+  boiteMur(g, m, h, t.a0, t.a1, y0, y0 + 0.018, d(-0.01), d(0.085));
+  if (t.ouverture.coulisse === 'galandage') {
+    // fente du mur où disparaissent les vantaux
+    const a = fin ? t.a1 - 0.046 : t.a0 + 0.045;
+    boiteMur(g, M.encre, h, a, a + 0.001, y0 + 0.018, y1 - 0.045, d(0), d(0.076));
+  }
+  v.forEach(([a0, a1], i) => {
+    const [p0, p1] = i ? [0.042, 0.074] : [0.002, 0.034];
+    const q = { ...t, a0, a1, allege: t.allege + 0.018, haut: t.haut - 0.045 };
+    if (range) { boiteMur(g, m, h, a0, a1, y0 + 0.018, y1 - 0.045, d(p0), d(p1)); return; }
+    cadre(g, q, e, m, d(p0), d(p1), 0.055);
+    boiteMur(g, m, h, a0, a1, y0 + 0.018, y0 + 0.09, d(p0), d(p1));
+    boiteMur(g, M.vitre, h, a0 + 0.05, a1 - 0.05, y0 + 0.085, y1 - 0.095, d((p0 + p1) / 2 - 0.003), d((p0 + p1) / 2 + 0.003));
+  });
+  // poignée cuvette sur le vantail intérieur
+  const [b0, b1] = v[0];
+  const x = range ? (b0 + b1) / 2 : (t.ouverture.ouvert && fin ? b0 + 0.028 : b1 - 0.028);
+  const yp = t.allege > 0.3 ? (y0 + y1) / 2 : e + 1.02;
+  boiteMur(g, pm, h, x - 0.013, x + 0.013, yp - 0.09, yp + 0.09, d(0.002), d(-0.006));
+  return g;
+}
+
 function menuiserie(t, e) {
   const { type } = t.ouverture;
   const g = new THREE.Group();
@@ -307,6 +351,7 @@ function menuiserie(t, e) {
   const m = matiere(fini.m);
   const pm = matiere(fini.pm);
   if (type === 'porte') return porteBattante(t, e);
+  if (t.ouverture.coulisse) return coulissante(t, e, m, pm);
   if (type === 'fenetre' || type === 'portefenetre') {
     const d0 = t.c;
     const d1 = t.c + ext * 0.06;
@@ -457,17 +502,19 @@ function escalier(projet, esc) {
   const XZ = (u, w) => (v.surY ? [w, U(u)] : [U(u), w]);
   const marche = (u0, u1, k) => {
     const haut = e + v.total - k * pas;
-    const bas = u0 < v.retraitBas - 0.01 ? Math.min(e + v.hauteurBas + 0.02, haut - (v.total - k * pas - 0.04 > v.hauteurBas - 0.01 ? 0.03 : 0.04)) : e;
+    // une marche prise dans le plancher s'amincit plutôt que de percer le plafond du dessous
+    const dessous = u0 < v.retraitBas - 0.01 && haut > e + v.hauteurBas + 0.012 ? Math.max(haut - 0.04, e + v.hauteurBas + 0.004) : haut - 0.04;
+    const bas = u0 < v.retraitBas - 0.01 ? Math.min(e + v.hauteurBas + 0.02, dessous + 0.01) : e;
     const [x0, z0] = XZ(u0, v.v0 + 0.01);
     const [x1, z1] = XZ(u1, v.v1 - 0.01);
     const cible = bas > e ? amorce : g;
-    boite(cible, M.bois, x0, x1, haut - 0.04, haut, z0, z1);
-    boite(cible, M.boisclair, x0, x1, bas, haut - 0.04, z0, z1);
+    boite(cible, M.bois, x0, x1, dessous, haut, z0, z1);
+    if (bas < dessous) boite(cible, M.boisclair, x0, x1, bas, dessous, z0, z1);
   };
   for (let k = 1; k <= v.marches; k += 1) marche((k - 1) * v.giron, k * v.giron, k);
   const uDroit = v.marches * v.giron;
   // là où les premières marches passent sous le plafond du dessous, un coffrage les habille
-  const basses = Array.from({ length: v.marches }, (_, k) => k + 1).filter((k) => (k - 1) * v.giron < v.retraitBas - 0.01 && v.total - k * pas - 0.04 < v.hauteurBas - 0.01);
+  const basses = Array.from({ length: v.marches }, (_, k) => k + 1).filter((k) => (k - 1) * v.giron < v.retraitBas - 0.01 && v.total - k * pas <= v.hauteurBas + 0.012);
   if (basses.length) {
     const c = new Faces();
     const y1 = e + v.hauteurBas;
@@ -620,6 +667,17 @@ function symbole(groupe, t, y, choisi) {
       pts.push(Q(a + s * Math.cos(k) * l, d + vers * Math.sin(k) * l));
     }
     trait(pts, 0.016);
+  } else if (t.ouverture.coulisse) {
+    trait([Q(t.a0, d0), Q(t.a1, d0)]);
+    trait([Q(t.a0, d1), Q(t.a1, d1)]);
+    const { v, l, fin } = vantauxCoulissants(t);
+    if (t.ouverture.coulisse === 'galandage') {
+      const bord = fin ? [t.a1, t.a1 + l] : [t.a0 - l, t.a0];
+      ruban(groupe, [Q(bord[0], (d0 + d1) / 2), Q(bord[1], (d0 + d1) / 2)], 0.11, yy - 0.002, M.blanc);
+      for (const s of [-1, 1]) for (let i = 0; i < 5; i += 1) trait([Q(bord[0] + (l * (i + 0.2)) / 5, (d0 + d1) / 2 + s * 0.028), Q(bord[0] + (l * (i + 0.8)) / 5, (d0 + d1) / 2 + s * 0.028)], 0.014);
+    }
+    const versDehors = dehors || 1;
+    v.forEach(([a, b], i) => trait([Q(a, (d0 + d1) / 2 + versDehors * (i ? 0.028 : -0.028)), Q(b, (d0 + d1) / 2 + versDehors * (i ? 0.028 : -0.028))], 0.034));
   } else if (type === 'fenetre' || type === 'portefenetre') {
     trait([Q(t.a0, d0), Q(t.a1, d0)]);
     trait([Q(t.a0, d1), Q(t.a1, d1)]);

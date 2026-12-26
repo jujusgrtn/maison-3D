@@ -7,6 +7,8 @@ export const POIGNEES = { bec: 'Béquille', plate: 'Barre plate', bouton: 'Bouto
 export const INTERRUPTEURS = { carre: 'Carré', rond: 'Rond', levier: 'À levier' };
 export const PLINTHES = { droite: 'Droite', moulure: 'Moulurée', aucune: 'Aucune' };
 export const FACADES = { lisse: 'Lisse', cadre: 'À cadre', cannele: 'Cannelée', cannage: 'Cannage', gorge: 'Sans poignée' };
+export const POIGNEES_CUISINE = { barre: 'Barre fine', rainuree: 'Barre rainurée', bouton: 'Bouton', aucune: 'Aucune' };
+export const COULISSES = { battant: 'À battants', rails: 'Coulissante, un vantail sur l\u2019autre', galandage: 'À galandage, rentre dans le mur' };
 
 const DEPART = {
   mur: { t: 'peinture', motif: 'mate', c: '#f5f3ee' },
@@ -18,7 +20,10 @@ const DEPART = {
   robinet: null,
   facade: null,
   plan: null,
-  styleFacade: null
+  styleFacade: null,
+  poigneeCuisine: null,
+  credence: null,
+  metalCuisine: null
 };
 export function finitions(piece) {
   return { ...DEPART, ...(piece.finitions || {}) };

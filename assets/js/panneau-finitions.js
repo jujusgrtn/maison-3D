@@ -2,7 +2,7 @@
 import { etat, modifier, niveauActif, prevenir } from './etat.js';
 import { COTES, FORMES_CHEMINEE, NOMS_COTES, net, resoudre } from './plan.js';
 import {
-  AMBIANCES, FACADES, INTERRUPTEURS, PARTIES_CHEMINEE, PLINTHES, POIGNEES, PORTES, finiCheminee, finiOuverture, finitions, revetementNeuf
+  AMBIANCES, FACADES, INTERRUPTEURS, PARTIES_CHEMINEE, PLINTHES, POIGNEES, POIGNEES_CUISINE, PORTES, finiCheminee, finiOuverture, finitions, revetementNeuf
 } from './finitions.js';
 import { choix, choixRevetement, couleurs, dire, el, nuancier, pas, section, segments } from './champs.js';
 import { NEUTRES } from './matieres.js';
@@ -157,6 +157,10 @@ export function panneauFinitions(piece) {
       el('p', { class: 'note' }, 'S\u2019applique à tous les éléments de cuisine de la pièce.'),
       choix('Style des façades', Object.entries(FACADES), f.styleFacade || 'lisse', (v) => regler('styleFacade', v)),
       nuancier('Matière des façades', f.facade || { m: 'laque', c: '#f7f3ec' }, 'facade', (m, g) => regler('facade', m, g)),
+      f.styleFacade === 'gorge' ? null : choix('Poignées des placards', Object.entries(POIGNEES_CUISINE), f.poigneeCuisine || 'barre', (v) => regler('poigneeCuisine', v)),
+      f.styleFacade === 'gorge' ? null : nuancier('Métal des poignées', f.metalCuisine || { m: 'metal', c: '#c79a55' }, 'metal', (m, g) => regler('metalCuisine', m, g)),
+      meubles.some((m) => m.fn === 'credence') ? nuancier('Mur derrière l\u2019évier (crédence)', f.credence || { m: 'zellige', c: '#f7f3ec' }, 'mural', (m, g) => regler('credence', m, g))
+        : el('p', { class: 'note' }, 'Pour habiller le mur derrière l\u2019évier, ajoute une crédence depuis Meubles.'),
       nuancier('Matière du plan de travail', f.plan || { m: 'bois', c: '#cfa878' }, 'plan', (m, g) => regler('plan', m, g))) : null,
     el('button', { type: 'button', class: 'bouton', onclick: () => {
       const source = copie(piece.finitions || {});

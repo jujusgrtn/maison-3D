@@ -25,7 +25,7 @@ Les plans de la vraie maison sont dans un fichier à part, que ma sœur garde et
 
 - **Voir la maison** du dessus, en 3D ou en visite pièce par pièce, de jour ou le soir avec les lampes allumées.
 - **Modifier le plan :** taille des pièces, hauteur sous plafond, portes et fenêtres.
-- **Choisir les finitions** de chaque pièce : peinture, papier peint, lambris, carrelage, parquet, béton, moquette, plinthes, portes, poignées, robinetterie, façades et plans de travail. Une porte, une fenêtre ou la cheminée se règlent aussi en les touchant. La taille des carreaux se règle au centimètre. Dix ambiances toutes prêtes servent de point de départ.
+- **Choisir les finitions** de chaque pièce : peinture, papier peint, lambris, carrelage, parquet, béton, moquette, plinthes, portes, poignées, robinetterie, façades, poignées de placard et plans de travail. Les fenêtres peuvent être à battants, coulissantes ou à galandage, et s'ouvrir d'un geste. Une porte, une fenêtre ou la cheminée se règlent aussi en les touchant. La taille des carreaux se règle au centimètre. Dix ambiances toutes prêtes servent de point de départ.
 - **Meubler** avec une sélection de 318 modèles dans le style de ses inspirations, dont on peut changer la taille, la couleur et la matière. Ce ne sont pas des meubles de marque : on leur donne les dimensions de ceux repérés en magasin.
 - **Transformer la cheminée :** forme de la hotte, pierre, parement, brique, béton, couleurs, et cadres posés sur la poutre ou accrochés à la hotte.
 - **Verrouiller un meuble** une fois sa place trouvée : il ne bouge plus.

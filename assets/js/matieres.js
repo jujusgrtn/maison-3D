@@ -10,7 +10,7 @@ export const NEUTRES = [
   ['#959a97', 'Gris'], ['#3a3c3c', 'Anthracite']
 ];
 const BOIS = [['#e3c9a3', 'Bois clair'], ['#cfa878', 'Chêne'], ['#b78a5a', 'Chêne doré'], ['#8d6240', 'Noyer'], ['#5d3f2b', 'Bois foncé'], ['#efe4d2', 'Bois blanchi'], ['#a89682', 'Bois grisé'], ['#2f2b28', 'Bois noir']];
-const METAUX = [['#c79a55', 'Laiton'], ['#26282a', 'Noir'], ['#c3c7c8', 'Inox'], ['#b8754f', 'Cuivre'], ['#f3f3f0', 'Blanc'], ['#7b6a55', 'Bronze']];
+const METAUX = [['#c79a55', 'Laiton'], ['#26282a', 'Noir'], ['#c3c7c8', 'Inox'], ['#b8754f', 'Cuivre'], ['#f3f3f0', 'Blanc'], ['#7b6a55', 'Bronze'], ['#ab8747', 'Laiton vieilli']];
 const TISSUS = [['#eee5d6', 'Écru'], ['#dccbb2', 'Ficelle'], ['#bda88d', 'Beige'], ['#8f7b68', 'Taupe'], ['#c06a40', 'Terracotta'], ['#dba489', 'Pêche'], ['#a3aa86', 'Sauge'], ['#56664f', 'Vert forêt'], ['#4a5d68', 'Bleu nuit'], ['#9b9d9b', 'Gris'], ['#3d3e3f', 'Anthracite'], ['#fbf8f2', 'Blanc']];
 const PIERRES = [['#e6d9c4', 'Travertin'], ['#f4f1ec', 'Blanc'], ['#c9bfb0', 'Grège'], ['#9c9a95', 'Gris'], ['#3b3a3a', 'Noir'], ['#c98a63', 'Terracotta'], ['#7f8f7f', 'Vert']];
 const FIBRES = [['#d3b283', 'Naturel'], ['#b98f5c', 'Miel'], ['#e7d9bf', 'Clair'], ['#7c5a3a', 'Brun'], ['#2f2b28', 'Noir']];
@@ -18,6 +18,7 @@ const FIBRES = [['#d3b283', 'Naturel'], ['#b98f5c', 'Miel'], ['#e7d9bf', 'Clair'
 /** taille : largeur couverte par le motif, en mètres. */
 export const MATIERES = {
   laque: { nom: 'Laqué mat', palette: NEUTRES },
+  ultramat: { nom: 'Ultra-mat', palette: [['#d6ccbd', 'Sable fin'], ['#f1eee8', 'Blanc'], ['#c4b7a6', 'Cachemire'], ['#a99e92', 'Gris pierre'], ['#8e8f8b', 'Gris'], ['#9aa38c', 'Sauge'], ['#6f7f86', 'Bleu gris'], ['#a8674c', 'Terre'], ['#3a3b3b', 'Noir']] },
   bois: { nom: 'Bois', palette: BOIS, dessin: 'bois', taille: 1.2 },
   lin: { nom: 'Lin', palette: TISSUS, dessin: 'lin', taille: 0.25 },
   boucle: { nom: 'Bouclette', palette: TISSUS, dessin: 'boucle', taille: 0.3 },
@@ -29,6 +30,8 @@ export const MATIERES = {
   metal: { nom: 'Métal', palette: METAUX, reflet: 0.75 },
   pierre: { nom: 'Pierre', palette: PIERRES, dessin: 'pierre', taille: 1.4 },
   marbre: { nom: 'Marbre', palette: PIERRES, dessin: 'marbre', taille: 1.6, brillant: 0.3 },
+  limestone: { nom: 'Limestone', palette: [['#b7b0a7', 'Grège'], ['#c9bba6', 'Sable'], ['#a9a8a6', 'Gris'], ['#dcd4c7', 'Clair'], ['#8b7f72', 'Taupe']], dessin: 'limestone', taille: 1.5, clair: 1.62 },
+  calcaire: { nom: 'Pierre sable', palette: [['#c0b09b', 'Sable'], ['#b3a899', 'Grège'], ['#d8cbb6', 'Clair'], ['#94836f', 'Taupe']], dessin: 'calcaire', taille: 1.6, clair: 1.62 },
   terrazzo: { nom: 'Terrazzo', palette: PIERRES, dessin: 'terrazzo', taille: 0.8 },
   beton: { nom: 'Béton', palette: [['#b9b5ae', 'Clair'], ['#8f8c87', 'Moyen'], ['#5c5b59', 'Foncé'], ['#d6cbbb', 'Sable']], dessin: 'beton', taille: 1.6 },
   ceramique: { nom: 'Céramique', palette: NEUTRES, brillant: 0.45 },
@@ -38,6 +41,7 @@ export const MATIERES = {
   verre: { nom: 'Verre', palette: [['#e4f0f0', 'Clair'], ['#c9a377', 'Ambré'], ['#8a9a90', 'Fumé']], transparent: 0.32 },
   parement: { nom: 'Parement', palette: [['#d8c7ad', 'Pierre claire'], ['#f1ebe0', 'Blanc'], ['#b9a58b', 'Sable'], ['#9a948a', 'Gris'], ['#6d6660', 'Ardoise'], ['#b98a66', 'Ocre']], dessin: 'parement', taille: 1.2 },
   brique: { nom: 'Brique', palette: [['#a9593b', 'Rouge'], ['#c98a63', 'Rosée'], ['#efe6d8', 'Blanchie'], ['#8a7460', 'Taupe'], ['#4a4644', 'Noire']], dessin: 'brique', taille: 0.88 },
+  verrelaque: { nom: 'Verre laqué', palette: [['#17191b', 'Noir'], ['#f3f3f0', 'Blanc'], ['#8a8f90', 'Gris'], ['#4a3b31', 'Brun']], brillant: 0.12 },
   papier: { nom: 'Papier', palette: NEUTRES },
   feuillage: { nom: 'Feuillage', palette: [['#5f7d4a', 'Vert'], ['#8fa585', 'Vert clair'], ['#46603c', 'Vert foncé'], ['#a7b77a', 'Vert tendre'], ['#6f8f8a', 'Bleuté'], ['#dcc6a0', 'Séché'], ['#b9804f', 'Automne'], ['#8a4b52', 'Pourpre'], ['#d9a0a4', 'Rose'], ['#f1ece0', 'Blanc']], double: true },
   lumiere: { nom: 'Lumière', palette: [['#fff3d6', 'Blanc chaud'], ['#ffffff', 'Blanc neutre'], ['#dcecff', 'Blanc froid'], ['#ffd08a', 'Ambre'], ['#ffb48a', 'Corail'], ['#f3b6d0', 'Rose'], ['#b9c8ff', 'Bleu'], ['#bfe8c6', 'Vert']], allume: true }
@@ -46,10 +50,10 @@ export const MATIERES = {
 export const USAGES = {
   bois: ['bois', 'laque', 'rotin', 'metal'],
   structure: ['bois', 'laque', 'metal', 'rotin'],
-  facade: ['bois', 'laque', 'cannage', 'metal'],
+  facade: ['bois', 'laque', 'ultramat', 'cannage', 'metal'],
   tissu: ['lin', 'boucle', 'velours', 'cuir'],
-  plateau: ['bois', 'pierre', 'marbre', 'terrazzo', 'beton', 'laque', 'metal', 'verre'],
-  plan: ['bois', 'pierre', 'marbre', 'terrazzo', 'beton', 'laque', 'metal'],
+  plateau: ['bois', 'pierre', 'limestone', 'calcaire', 'marbre', 'terrazzo', 'beton', 'laque', 'metal', 'verre'],
+  plan: ['bois', 'pierre', 'limestone', 'calcaire', 'marbre', 'terrazzo', 'beton', 'laque', 'metal'],
   metal: ['metal', 'laque', 'bois'],
   robinet: ['metal'],
   poignee: ['metal', 'laque', 'bois', 'ceramique'],
@@ -58,10 +62,11 @@ export const USAGES = {
   abat: ['rotin', 'lin', 'papier', 'metal', 'laque', 'verre', 'terre'],
   pot: ['terre', 'ceramique', 'beton', 'jute', 'rotin'],
   ceramique: ['ceramique', 'pierre', 'terre', 'beton'],
-  mural: ['zellige', 'ceramique', 'marbre', 'pierre', 'parement', 'brique', 'beton', 'terrazzo', 'laque', 'bois', 'metal'],
+  mural: ['zellige', 'ceramique', 'marbre', 'pierre', 'limestone', 'calcaire', 'parement', 'brique', 'beton', 'terrazzo', 'laque', 'bois', 'metal'],
   voile: ['verre', 'lin'],
   papier: ['papier'],
   menuiserie: ['laque', 'bois', 'metal'],
+  electro: ['verrelaque', 'metal', 'laque'],
   objet: ['laque', 'bois', 'lin', 'metal'],
   feuillage: ['feuillage'],
   lumiere: ['lumiere'],
@@ -260,6 +265,83 @@ const DESSINS = {
         g.stroke();
       }
     }
+    return c;
+  },
+  calcaire() {
+    // pierre nuagée : grain serré et bandes en biais, qui se répètent sans raccord
+    const T = 512;
+    const [c, g] = toile(T);
+    const r = alea(53);
+    g.fillStyle = gris(203);
+    g.fillRect(0, 0, T, T);
+    g.lineCap = 'round';
+    const w = (Math.PI * 2) / T;
+    for (let i = 0; i < 13000; i += 1) {
+      const [x, y] = [r() * T, r() * T];
+      const bande = Math.sin(w * (2 * x + 2 * y) + 1.6 * Math.sin(w * (x - 2 * y))) * 0.6 + Math.sin(w * (5 * x + 4 * y) + 2 * Math.sin(w * 3 * x)) * 0.4;
+      const l = 2 + r() * 9;
+      const a = -0.75 + (r() - 0.5) * 1.5;
+      g.strokeStyle = gris(Math.max(120, Math.min(255, Math.floor(203 + bande * 34 + (r() - 0.5) * 64))), 0.16 + r() * 0.2);
+      g.lineWidth = 1 + r() * 4;
+      for (const dx of [-T, 0, T]) for (const dy of [-T, 0, T]) {
+        if (x + dx < -20 || x + dx > T + 20 || y + dy < -20 || y + dy > T + 20) continue;
+        g.beginPath();
+        g.moveTo(x + dx, y + dy);
+        g.lineTo(x + dx + Math.cos(a) * l, y + dy + Math.sin(a) * l);
+        g.stroke();
+      }
+    }
+    return c;
+  },
+  limestone() {
+    // calcaire veiné : nuages gris, éclats clairs et fines fissures blanches ; le motif se répète sans raccord
+    const T = 768;
+    const [c, g] = toile(T);
+    const r = alea(41);
+    g.fillStyle = gris(203);
+    g.fillRect(0, 0, T, T);
+    const partout = (fn) => { for (const dx of [-T, 0, T]) for (const dy of [-T, 0, T]) { g.save(); g.translate(dx, dy); fn(); g.restore(); } };
+    for (let i = 0; i < 120; i += 1) {
+      const [x, y, t, v, q] = [r() * T, r() * T, 26 + r() * 90, r() > 0.5 ? 236 : 158, 0.1 + r() * 0.16];
+      partout(() => {
+        const d = g.createRadialGradient(x, y, 0, x, y, t);
+        d.addColorStop(0, gris(v, q));
+        d.addColorStop(1, gris(v, 0));
+        g.fillStyle = d;
+        g.fillRect(x - t, y - t, 2 * t, 2 * t);
+      });
+    }
+    for (let i = 0; i < 46; i += 1) {
+      const [x, y, t] = [r() * T, r() * T, 5 + r() * 20];
+      const pts = Array.from({ length: 7 }, (_, k) => { const s = t * (0.5 + r() * 0.7); return [x + Math.cos(k * 0.9) * s * 1.5, y + Math.sin(k * 0.9) * s]; });
+      g.fillStyle = gris(r() > 0.4 ? 240 : 160, 0.14 + r() * 0.2);
+      partout(() => { g.beginPath(); for (const q of pts) g.lineTo(...q); g.fill(); });
+    }
+    const veine = (x, y, dir, n, l, ton, force) => {
+      const pts = [[x, y]];
+      let a = dir;
+      for (let k = 0; k < n; k += 1) {
+        a += (r() - 0.5) * 1.1 + (dir - a) * 0.25;
+        const pas = 9 + r() * 17;
+        x += Math.cos(a) * pas;
+        y += Math.sin(a) * pas;
+        pts.push([x, y]);
+        if (l > 1 && r() > 0.8) veine(x, y, a + (r() > 0.5 ? 0.9 : -0.9), Math.ceil(n * 0.4), l * 0.55, ton, force * 0.85);
+      }
+      g.lineJoin = 'round';
+      partout(() => {
+        for (let k = 1; k < pts.length; k += 1) {
+          g.strokeStyle = gris(ton, force * (0.55 + 0.45 * Math.sin(k * 1.7) ** 2));
+          g.lineWidth = l * (0.55 + 0.6 * Math.sin(k * 0.9 + n) ** 2);
+          g.beginPath();
+          g.moveTo(...pts[k - 1]);
+          g.lineTo(...pts[k]);
+          g.stroke();
+        }
+      });
+    };
+    for (let i = 0; i < 26; i += 1) veine(r() * T, r() * T, r() * 6.3, 10 + Math.floor(r() * 12), 0.8, 130, 0.3);
+    for (let i = 0; i < 20; i += 1) veine(r() * T, r() * T, 0.35 + r() * 0.9 + (r() > 0.65 ? 1.5 : 0), 12 + Math.floor(r() * 16), 1.3 + r() * 2.4, 255, 0.8);
     return c;
   },
   terrazzo() {
@@ -852,7 +934,7 @@ export function matiere(choix) {
     materiaux.set(cle, mat);
     return mat;
   }
-  const options = { color: choix.c };
+  const options = { color: def.clair ? new THREE.Color(choix.c).multiplyScalar(def.clair) : choix.c };
   if (def.double) options.side = THREE.DoubleSide;
   if (def.dessin) options.map = texture(`d/${def.dessin}/${def.taille}`, DESSINS[def.dessin], def.taille, def.dessin === 'bois' ? def.taille / 2 : def.taille);
   if (def.transparent) Object.assign(options, { transparent: true, opacity: def.transparent, depthWrite: false, side: THREE.DoubleSide });
@@ -877,6 +959,7 @@ const SPECIAUX = {
     t.colorSpace = THREE.SRGBColorSpace;
     return new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, side: THREE.DoubleSide });
   },
+  joint: () => new THREE.MeshLambertMaterial({ color: '#6a6158' }),
   terreau: () => new THREE.MeshLambertMaterial({ color: '#4a382b' }),
   ecran: () => new THREE.MeshLambertMaterial({ color: '#15181a', envMap: reflets, reflectivity: 0.1 })
 };

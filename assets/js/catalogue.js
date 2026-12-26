@@ -23,7 +23,7 @@ export const PARTIES = {
   pampa: ['Plumes', 'feuillage'], tronc: ['Tiges', 'bois'], literie: ['Draps et oreillers', 'tissu'], verre: ['Vitrage', 'vitre'], couvercle: ['Couvercles', 'bois'],
   livre1: ['Livres et objets, couleur 1', 'objet'], livre2: ['Livres et objets, couleur 2', 'objet'], livre3: ['Livres et objets, couleur 3', 'objet'],
   fruit1: ['Fruits, couleur 1', 'objet'], fruit2: ['Fruits, couleur 2', 'objet'], papier: ['Rouleau', 'objet'],
-  inox: ['Détails inox', 'metal'], noir: ['Détails sombres', 'menuiserie'], blanc: ['Détails clairs', 'menuiserie']
+  inox: ['Détails inox', 'metal'], vitro: ['Verre du four ou de la plaque', 'electro'], noir: ['Détails sombres', 'menuiserie'], blanc: ['Détails clairs', 'menuiserie']
 };
 /** Petits détails : réglables, mais cités dans la liste seulement s'ils ont été changés. */
 export const DETAILS = new Set(Object.keys(PARTIES).slice(Object.keys(PARTIES).indexOf('fond')));
@@ -52,7 +52,7 @@ const DEFAUTS = {
   mural: { m: 'zellige', c: '#f7f3ec' }, hotte: CASSE, carrosserie: L('#ffffff'), socle: { m: 'marbre', c: '#f4f1ec' }, laque: BLANC, accent: L('#4a5d68'),
   cannage: CANNAGE, livre1: L('#c8744a'), livre2: L('#e9dcc6'), livre3: L('#7d8a6a'), fond: L('#f7f3ec'), papier: BLANC, couvercle: CHENE,
   miroir: { m: 'miroir', c: '#dfe7e8' }, fruit1: L('#d98a3d'), fruit2: L('#b9bd5b'),
-  voile: { m: 'verre', c: '#ffffff' }, noir: L('#232526'), blanc: L('#fbfaf7'), inox: INOX, verre: { m: 'verre', c: '#e4f0f0' }, literie: T('#fbf8f2'), tronc: L('#7a5d44'),
+  voile: { m: 'verre', c: '#ffffff' }, vitro: { m: 'verrelaque', c: '#17191b' }, noir: L('#232526'), blanc: L('#fbfaf7'), inox: INOX, verre: { m: 'verre', c: '#e4f0f0' }, literie: T('#fbf8f2'), tronc: L('#7a5d44'),
   feuille: { m: 'feuillage', c: '#5f7d4a' }, feuilleclaire: { m: 'feuillage', c: '#8fa585' }, pampa: { m: 'feuillage', c: '#dcc6a0' }, lumiere: { m: 'lumiere', c: '#fff3d6' }
 };
 
@@ -446,6 +446,32 @@ m('cadre-pose', 'Cadre à poser', 'deco', 'Cadre à poser', 'cadrePose', { dessi
 m('cadre-pose-rameau', 'Cadre rameau à poser', 'deco', 'Cadre à poser', 'cadrePose', { dessins: ['rameau'] }, [0.35, 0.08, 0.48], { cadre: L('#2c2826'), motif: L('#46564a') }, POSE);
 m('cadres-poses', 'Duo de cadres à poser', 'deco', 'Cadre à poser', 'cadrePose', { duo: true, dessins: ['formes', 'rameau'] }, [0.62, 0.1, 0.6], { motif: L('#8f7b68') }, POSE);
 m('miroir-pose', 'Miroir arche à poser', 'deco', 'Cadre à poser', 'cadrePose', { miroir: 'arche' }, [0.5, 0.1, 0.72], { cadre: LAITON }, POSE);
+/* cuisine sur mesure : modules toute hauteur, plan d'un seul tenant */
+const basNu = (id, nom, o, l) => m(id, nom, 'cuisine', 'Meuble bas', 'cuisineBas', { sansPlan: true, ...o }, [l, 0.58, 0.892], {}, { ...DOSSUP, cuisine: true });
+basNu('bas-porte-nu', 'Bas 1 porte, sans plan', { cols: [c({ t: 'p', d: 1 })] }, 0.6);
+basNu('bas-porte-nu-g', 'Bas 1 porte, sans plan, poignée à gauche', { cols: [c({ t: 'p', d: 1, g: true })] }, 0.6);
+basNu('sous-evier', 'Sous-évier 2 portes, sans plan', { cols: [c({ t: 'p', d: 2 })], evier: 1 }, 0.9);
+basNu('lave-vaisselle-nu', 'Lave-vaisselle intégré, sans plan', { cols: [c({ t: 'p', d: 1, centre: true })] }, 0.6);
+const HAUTE = [0.6, 0.58, 2.332];
+m('colonne-frigo-haute', 'Réfrigérateur intégré, toute hauteur', 'cuisine', 'Colonne', 'colonne', { massif: true, cases: [{ t: 'p', h: 1.44, d: 1 }, { t: 'p', h: 0.792, d: 1 }] }, HAUTE, {}, { ...DOS, cuisine: true });
+m('colonne-range-haute', 'Colonne de rangement, toute hauteur', 'cuisine', 'Colonne', 'colonne', { massif: true, cases: [{ t: 'p', h: 1.44, d: 1, g: true }, { t: 'p', h: 0.792, d: 1, g: true }] }, HAUTE, {}, { ...DOS, cuisine: true });
+m('colonne-fours-haute', 'Four et micro-ondes, toute hauteur', 'cuisine', 'Colonne', 'colonneFours', {}, HAUTE, {}, { ...DOS, cuisine: true });
+m('colonne-four-cache', 'Four et micro-ondes caché, toute hauteur', 'cuisine', 'Colonne', 'colonneFours', { cache: true }, HAUTE, {}, { ...DOS, cuisine: true });
+m('colonne-range-haute-d', 'Colonne de rangement, poignées à droite', 'cuisine', 'Colonne', 'colonne', { massif: true, cases: [{ t: 'p', h: 1.44, d: 1 }, { t: 'p', h: 0.792, d: 1 }] }, HAUTE, {}, { ...DOS, cuisine: true });
+haut('niche-cuisine', 'Niche ouverte garnie', {}, [0.3, 0.37, 0.812], 1.52);
+haut('niche-cuisine-vide', 'Niche ouverte vide', {}, [0.3, 0.37, 0.812], 1.52);
+LISTE.slice(-2).forEach((x, i) => Object.assign(x, { fn: 'nicheHaute', o: { garni: !i }, mat: { fond: L('#4a3b31'), livre1: L('#2f5a50'), livre2: L('#e9dcc6'), livre3: L('#b98a66'), pot: { m: 'ceramique', c: '#cfc6b6' } } }));
+m('plaque-cuisson', 'Plaque de cuisson', 'cuisine', 'Électroménager', 'plaquePosee', {}, [0.78, 0.52, 0.006], {}, SUR);
+m('fileur', 'Fileur', 'cuisine', 'Finition', 'fileur', {}, [0.06, 0.58, 2.332], {}, { ...DOS, cuisine: true });
+m('fileur-haut', 'Fileur suspendu', 'cuisine', 'Finition', 'fileur', {}, [0.17, 0.37, 0.792], {}, MUR(1.54, { cuisine: true }));
+m('coffrage-haut', 'Coffrage jusqu\u2019au plafond', 'cuisine', 'Finition', 'coffrageHaut', {}, [2.4, 0.6, 0.166], { coffrage: L('#f5f3ee') }, MUR(2.333, { voileHaut: true }));
+m('plan-evier', 'Plan de travail avec évier et égouttoir', 'cuisine', 'Évier', 'planEvier', {}, [2.17, 0.6, 0.038], {}, MUR(0.892, { cuisine: true, support: true }));
+m('plan-evier-g', 'Plan de travail, égouttoir à droite', 'cuisine', 'Évier', 'planEvier', { inverse: true }, [2.17, 0.6, 0.038], {}, MUR(0.892, { cuisine: true, support: true }));
+m('credence-pierre', 'Crédence en pierre éclairée', 'cuisine', 'Plan et crédence', 'credence', { led: true }, [2.17, 0.012, 0.61], { mural: { m: 'limestone', c: '#b7b0a7' } }, MUR(0.93));
+m('peninsule-d', 'Péninsule, plaque et coin repas (mur à droite)', 'cuisine', 'Îlot', 'peninsule', { mur: 1, plaque: true }, [2.76, 0.9, 0.93], {}, { ...SUP, cuisine: true });
+m('peninsule-nue-d', 'Péninsule sans plaque (mur à droite)', 'cuisine', 'Îlot', 'peninsule', { mur: 1 }, [2.76, 0.9, 0.93], {}, { ...SUP, cuisine: true });
+m('peninsule-nue-g', 'Péninsule sans plaque (mur à gauche)', 'cuisine', 'Îlot', 'peninsule', { mur: -1 }, [2.76, 0.9, 0.93], {}, { ...SUP, cuisine: true });
+m('peninsule-g', 'Péninsule, plaque et coin repas (mur à gauche)', 'cuisine', 'Îlot', 'peninsule', { mur: -1, plaque: true }, [2.76, 0.9, 0.93], {}, { ...SUP, cuisine: true });
 LISTE.slice(dejaLa).forEach((x) => { x.nouveau = true; });
 
 export const CATALOGUE = LISTE;
@@ -454,11 +480,11 @@ export const modele = (id) => INDEX.get(id);
 export const NOMS_RAYONS = Object.fromEntries(RAYONS);
 
 /** Couleur ou matière retenue pour une partie : choix du meuble, puis de la pièce, puis du modèle. */
-const DE_LA_PIECE = { facade: 'facade', plan: 'plan', robinet: 'robinet' };
+const DE_LA_PIECE = { facade: 'facade', plan: 'plan', robinet: 'robinet', metal: 'metalCuisine', mural: 'credence' };
 export function choixPartie(mod, partie, mat = {}, finitions = null) {
   if (mat[partie]) return mat[partie];
   const cle = DE_LA_PIECE[partie];
-  if (cle && finitions && finitions[cle] && (partie === 'robinet' || mod.cuisine)) return finitions[cle];
+  if (cle && finitions && finitions[cle] && (partie === 'robinet' || (partie === 'mural' ? mod.fn === 'credence' : mod.cuisine))) return finitions[cle];
   return mod.mat[partie] || DEFAUTS[partie] || DEFAUTS.bois;
 }
 
@@ -467,6 +493,7 @@ export function fabriquer(mod, dim, mat, finitions) {
   const a = new Atelier();
   const options = { ...mod.o };
   if (mod.cuisine && finitions && finitions.styleFacade) options.facade = finitions.styleFacade;
+  if (mod.cuisine && finitions && finitions.poigneeCuisine) options.poi = finitions.poigneeCuisine;
   FABRIQUE[mod.fn](a, { l: dim[0], p: dim[1], h: dim[2] }, options);
   const parties = Object.keys(PARTIES).filter((k) => a.lots.has(k)).sort((x, y) => DETAILS.has(x) - DETAILS.has(y));
   const groupe = a.finir((lot) => (estSpecial(lot) ? special(lot) : matiere(choixPartie(mod, lot, mat, finitions))));

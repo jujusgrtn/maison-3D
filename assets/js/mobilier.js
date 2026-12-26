@@ -50,7 +50,7 @@ export function majMobilier(projet, parents) {
     for (const m of n.meubles) {
       const mod = modele(m.modele);
       const f = finitions(pieceDe(n, m));
-      const cle = JSON.stringify([m.modele, m.dim, m.mat, f.robinet, mod.cuisine ? [f.facade, f.plan, f.styleFacade] : 0]);
+      const cle = JSON.stringify([m.modele, m.dim, m.mat, f.robinet, mod.fn === 'credence' && f.credence, mod.cuisine ? [f.facade, f.plan, f.styleFacade, f.poigneeCuisine, f.metalCuisine] : 0]);
       vus.add(m.id);
       let o = objets.get(m.id);
       if (!o || o.cle !== cle) {

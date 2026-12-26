@@ -12,6 +12,7 @@ import { valider } from './schema.js';
 import { DEMO } from './demo.js';
 import { $, actionsPas, choix, continu, dire, el, fmt1, ouvrirSection, pas, segments, titre } from './champs.js';
 import { panneauFinitions, reglagesOuverture } from './panneau-finitions.js';
+import { COULISSES } from './finitions.js';
 import { initMeubles, panneauCatalogue, panneauMeuble } from './panneau-meubles.js';
 import { agencementOuvert, boutonAgencement, panneauAgencement } from './panneau-agencement.js';
 import { panneauListe } from './panneau-liste.js';
@@ -101,6 +102,13 @@ function ajouterOuverture(piece) {
   choisir(piece.id, id);
 }
 
+/** Longueur de mur restante une fois les vantaux rentrés (négative si le mur est trop court). */
+function placeGalandage(t, l) {
+  const large = t.a1 - t.a0;
+  const vantail = large > 0.75 ? large / 2 : large;
+  return (t.ouverture.gonds === 'fin' ? l.a1 - t.a1 : t.a0 - l.a0) - vantail;
+}
+
 function panneauOuverture(piece, o) {
   const n = niveauActif();
   const t = resoudre(etat.projet, n, o);
@@ -117,6 +125,7 @@ function panneauOuverture(piece, o) {
   });
   glisse.addEventListener('change', () => { finGroupe(); prevenir('panneau'); });
   const battant = o.type === 'porte' || o.type === 'entree';
+  const vitree = o.type === 'fenetre' || o.type === 'portefenetre';
   return [
     titre(OUVERTURES[o.type].nom, t.voisin ? `Entre ${hote.nom} et ${t.voisin.nom}` : `${hote.nom}, vers l\u2019extérieur`,
       { nom: `Retour à ${piece.nom}`, fn: () => choisir(piece.id) }),
@@ -131,6 +140,13 @@ function panneauOuverture(piece, o) {
     pas({ libelle: 'Largeur', cle: 'o-largeur', valeur: o.largeur, min: 0.4, max: 6, surChange: (v) => changer((q) => { q.largeur = v; }, 'o-largeur') }),
     pas({ libelle: 'Hauteur', cle: 'o-hauteur', valeur: o.hauteur, min: 0.3, max: 4, surChange: (v) => changer((q) => { q.hauteur = v; }, 'o-hauteur') }),
     o.type === 'fenetre' ? pas({ libelle: 'Bas de fenêtre', cle: 'o-allege', valeur: o.allege, min: 0, max: 3, surChange: (v) => changer((q) => { q.allege = v; }, 'o-allege') }) : null,
+    vitree ? choix('Ouverture', Object.entries(COULISSES), o.coulisse || 'battant', (v) => changer((q) => {
+      if (v === 'battant') { delete q.coulisse; delete q.ouvert; } else q.coulisse = v;
+    })) : null,
+    o.coulisse ? el('div', { class: 'duo' },
+      el('button', { type: 'button', class: 'bouton', 'data-cle': 'coulisser', onclick: () => changer((q) => { if (q.ouvert) delete q.ouvert; else q.ouvert = true; }) }, o.ouvert ? 'Fermer' : 'Ouvrir'),
+      el('button', { type: 'button', class: 'bouton', 'data-cle': 'gonds', onclick: () => changer((q) => { q.gonds = q.gonds === 'fin' ? 'debut' : 'fin'; }) }, 'Ranger de l\u2019autre côté')) : null,
+    o.coulisse === 'galandage' && placeGalandage(t, l) < 0 ? el('p', { class: 'note' }, 'De ce côté, le mur est trop court pour cacher les vantaux. Range-les de l\u2019autre côté ou réduis la largeur.') : null,
     battant ? el('div', { class: 'duo' },
       el('button', { type: 'button', class: 'bouton', 'data-cle': 'gonds', onclick: () => changer((q) => { q.gonds = q.gonds === 'fin' ? 'debut' : 'fin'; }) }, 'Inverser les gonds'),
       t.voisin ? el('button', { type: 'button', class: 'bouton', 'data-cle': 'sens', onclick: () => changer((q) => { q.sens = q.sens === 'voisin' ? 'piece' : 'voisin'; }) }, 'Ouvrir de l\u2019autre côté') : null) : null,

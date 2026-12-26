@@ -3,7 +3,7 @@
 import { COTES, FORMES_CHEMINEE, OUVERTURES, coherent } from './plan.js';
 import { MATIERES, REVETEMENTS } from './matieres.js';
 import { PARTIES, modele } from './catalogue.js';
-import { PARTIES_CHEMINEE, FACADES, INTERRUPTEURS, PLINTHES, POIGNEES, PORTES } from './finitions.js';
+import { COULISSES, PARTIES_CHEMINEE, FACADES, INTERRUPTEURS, PLINTHES, POIGNEES, POIGNEES_CUISINE, PORTES } from './finitions.js';
 
 const FORMAT = 'amenagement-maison';
 
@@ -56,8 +56,9 @@ function lireFinitions(v) {
     f.plinthe = { style: v.plinthe.style, h: Math.min(0.3, Math.max(0.03, Number(v.plinthe.h) || 0.07)), m: choixMatiere(v.plinthe.m) };
   }
   if (v.inter && parmi(INTERRUPTEURS, v.inter.style) && choixMatiere(v.inter.m)) f.inter = { style: v.inter.style, m: choixMatiere(v.inter.m) };
-  for (const cle of ['robinet', 'facade', 'plan']) garder(cle, choixMatiere(v[cle]));
+  for (const cle of ['robinet', 'facade', 'plan', 'metalCuisine', 'credence']) garder(cle, choixMatiere(v[cle]));
   if (parmi(FACADES, v.styleFacade)) f.styleFacade = v.styleFacade;
+  if (parmi(POIGNEES_CUISINE, v.poigneeCuisine)) f.poigneeCuisine = v.poigneeCuisine;
   return Object.keys(f).length ? f : null;
 }
 function lireFini(v) {
@@ -130,8 +131,10 @@ export function valider(brut) {
       ouvertures: liste(n.ouvertures, 200, 'les ouvertures').map((o) => {
         if (!Object.hasOwn(OUVERTURES, o.type)) throw new Error('Type d\u2019ouverture inconnu.');
         const fini = lireFini(o.fini);
+        const vitree = o.type === 'fenetre' || o.type === 'portefenetre';
         return {
           ...(fini ? { fini } : {}),
+          ...(vitree && parmi(COULISSES, o.coulisse) && o.coulisse !== 'battant' ? { coulisse: o.coulisse, ...(o.ouvert === true ? { ouvert: true } : {}) } : {}),
           id: unique(o.id, 'une ouverture'),
           type: o.type,
           piece: dansPiece(o.piece),
