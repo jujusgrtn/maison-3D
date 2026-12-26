@@ -5,6 +5,9 @@ import * as THREE from '../vendor/three/three.min.js';
 import {
   COTES, DALLE, DEMI, FACADE, brut, elevation, horizontal, ligne, murs, net, resoudre, volee
 } from './plan.js';
+import { fusionner, geoBoite } from './atelier.js';
+import { matiere, revetement } from './matieres.js';
+import { finiOuverture, finitions } from './finitions.js';
 
 /* ---------- matières ---------- */
 function textureSol() {
@@ -29,16 +32,12 @@ const mat = (color, plus) => new THREE.MeshLambertMaterial({ color, ...plus });
 const M = {
   mur: mat('#f5f3ee'),
   sol: mat('#d8d6cf', { map: textureSol() }),
-  plafond: mat('#fbfaf7', { emissive: '#5d5b57' }),
   tranche: new THREE.MeshBasicMaterial({ color: '#3a4a47' }),
   facade: mat('#dcd9d1'),
   toit: mat('#cfd3d0'),
   socle: mat('#b9c2bf'),
   menuiserie: mat('#ffffff'),
-  porte: mat('#f6f4ef'),
-  portesombre: mat('#4a2c22'),
   metal: mat('#9aa09e'),
-  placard: mat('#b9bd9b'),
   bois: mat('#8a5836'),
   boisclair: mat('#a26a42'),
   pierre: mat('#d3bd94'),
@@ -87,13 +86,14 @@ class Faces {
 const surMur = (horiz, a, h, d) => (horiz ? [a, h, d] : [d, h, a]);
 const normale = (horiz, s) => (horiz ? [0, 0, s] : [s, 0, 0]);
 
-function sol(f, r, y, haut = 1) {
+function sol(f, r, y, haut = 1, tourne = false) {
+  const uv = (a, b) => (tourne ? [b, a] : [a, b]);
   f.quad([r.x0, y, r.y0], [r.x1, y, r.y0], [r.x1, y, r.y1], [r.x0, y, r.y1], [0, haut, 0],
-    [r.x0, r.y0], [r.x1, r.y0], [r.x1, r.y1], [r.x0, r.y1]);
+    uv(r.x0, r.y0), uv(r.x1, r.y0), uv(r.x1, r.y1), uv(r.x0, r.y1));
 }
 
 function boite(groupe, matiere, x0, x1, y0, y1, z0, z1) {
-  const g = new THREE.BoxGeometry(Math.abs(x1 - x0), Math.abs(y1 - y0), Math.abs(z1 - z0));
+  const g = geoBoite(Math.abs(x1 - x0), Math.abs(y1 - y0), Math.abs(z1 - z0));
   const m = new THREE.Mesh(g, matiere);
   m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
   groupe.add(m);
@@ -198,9 +198,67 @@ function ombrePiece(r, y) {
 }
 
 /* ---------- menuiseries ---------- */
-function poignee(groupe, horiz, a, h, d, s) {
-  boiteMur(groupe, M.metal, horiz, a - 0.018, a + 0.018, h - 0.09, h + 0.09, d, d + s * 0.012);
-  boiteMur(groupe, M.metal, horiz, a - 0.01, a + 0.01, h - 0.01, h + 0.01, d, d + s * 0.05);
+/** Poignée sur un mur : s = côté vers lequel elle dépasse. */
+function poignee(groupe, horiz, a, h, d, s, style, m, sens = 1) {
+  const b = (a0, a1, h0, h1, p0, p1) => boiteMur(groupe, m, horiz, a0, a1, h0, h1, d + s * p0, d + s * p1);
+  if (style === 'bouton') {
+    b(a - 0.024, a + 0.024, h - 0.024, h + 0.024, 0, 0.008);
+    b(a - 0.01, a + 0.01, h - 0.01, h + 0.01, 0.008, 0.04);
+    const g = new THREE.SphereGeometry(0.027, 14, 10);
+    const o = new THREE.Mesh(g, m);
+    o.position.set(...surMur(horiz, a, h, d + s * 0.05));
+    groupe.add(o);
+    return;
+  }
+  if (style === 'plate') {
+    b(a - 0.012, a + 0.012, h - 0.17, h + 0.17, 0.028, 0.04);
+    for (const k of [-0.12, 0.12]) b(a - 0.008, a + 0.008, h + k - 0.008, h + k + 0.008, 0, 0.03);
+    return;
+  }
+  if (style === 'ronde') b(a - 0.026, a + 0.026, h - 0.026, h + 0.026, 0, 0.008);
+  else b(a - 0.018, a + 0.018, h - 0.1, h + 0.1, 0, 0.008);
+  b(a - 0.009, a + 0.009, h - 0.009, h + 0.009, 0.008, 0.055);
+  b(Math.min(a - sens * 0.009, a + sens * 0.12), Math.max(a - sens * 0.009, a + sens * 0.12), h - 0.009, h + 0.009, 0.042, 0.058);
+}
+
+/** Vantail plein ou décoré, dessiné dans le repère du mur entre a0 et a1. */
+function vantail(g, horiz, a0, a1, h0, h1, d, ep, modele, m) {
+  const b = (x0, x1, y0, y1, e = ep, mt = m) => boiteMur(g, mt, horiz, x0, x1, y0, y1, d - e / 2, d + e / 2);
+  const l = a1 - a0;
+  const H = h1 - h0;
+  const q = Math.min(0.1, l * 0.16);
+  const cadreV = (bas = 0.16) => {
+    b(a0, a0 + q, h0, h1);
+    b(a1 - q, a1, h0, h1);
+    b(a0 + q, a1 - q, h1 - q, h1);
+    b(a0 + q, a1 - q, h0, h0 + bas);
+  };
+  if (modele === 'panneaux') {
+    b(a0, a1, h0, h1, ep * 0.6);
+    cadreV();
+    const m0 = h0 + H * 0.42;
+    b(a0 + q, a1 - q, m0, m0 + q);
+    for (const [y0, y1] of [[h0 + 0.16, m0], [m0 + q, h1 - q]]) b(a0 + q + 0.035, a1 - q - 0.035, y0 + 0.035, y1 - 0.035, ep * 0.86);
+  } else if (modele === 'vitree' || modele === 'verriere') {
+    const plein = modele === 'vitree';
+    cadreV(plein ? 0.14 : 0.09);
+    const y0 = plein ? h0 + H * 0.36 : h0 + 0.09;
+    if (plein) { b(a0 + q, a1 - q, h0 + 0.14, y0, ep * 0.6); b(a0 + q, a1 - q, y0 - 0.05, y0 + 0.03); }
+    b(a0 + q, a1 - q, y0, h1 - q, 0.006, M.vitre);
+    b((a0 + a1) / 2 - 0.011, (a0 + a1) / 2 + 0.011, y0, h1 - q, ep * 0.8);
+    const n = plein ? 4 : 4;
+    for (let i = 1; i < n; i += 1) { const y = y0 + ((h1 - q - y0) * i) / n; b(a0 + q, a1 - q, y - 0.011, y + 0.011, ep * 0.8); }
+  } else if (modele === 'cannage') {
+    cadreV();
+    const m0 = h0 + H * 0.4;
+    b(a0 + q, a1 - q, m0, m0 + q);
+    b(a0 + q, a1 - q, h0 + 0.16, m0, ep * 0.6);
+    b(a0 + q, a1 - q, m0 + q, h1 - q, ep * 0.35, matiere({ m: 'cannage', c: '#d3b283' }));
+  } else if (modele === 'lames') {
+    const n = Math.max(3, Math.round(l / 0.1));
+    b(a0, a1, h0, h1, ep * 0.6);
+    for (let i = 0; i < n; i += 1) b(a0 + (l * i) / n + 0.003, a0 + (l * (i + 1)) / n - 0.003, h0, h1);
+  } else b(a0, a1, h0, h1);
 }
 
 function cadre(groupe, t, e, matiere, d0, d1, k = 0.05) {
@@ -214,29 +272,20 @@ function cadre(groupe, t, e, matiere, d0, d1, k = 0.05) {
 
 function porteBattante(t, e) {
   const g = new THREE.Group();
-  cadre(g, t, e, M.menuiserie, t.c - 0.065, t.c + 0.065, 0.035);
+  const fini = finiOuverture(t.ouverture);
+  const m = matiere(fini.m);
+  cadre(g, t, e, fini.modele === 'verriere' ? m : M.menuiserie, t.c - 0.065, t.c + 0.065, 0.035);
   const largeur = t.a1 - t.a0 - 0.08;
   const haut = t.haut - 0.045;
   const vers = t.ouverture.sens === 'voisin' ? -t.vers : t.vers;
   const auDebut = t.ouverture.gonds !== 'fin';
-  const pivot = new THREE.Group();
   const s = auDebut ? 1 : -1;
-  const vantail = new THREE.Mesh(new THREE.BoxGeometry(largeur, haut - 0.01, 0.04), M.porte);
-  vantail.position.set(s * largeur / 2, (haut + 0.01) / 2, 0);
-  pivot.add(vantail);
-  for (const cote of [-1, 1]) {
-    const plaque = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.2, 0.012), M.metal);
-    plaque.position.set(s * (largeur - 0.06), 1, cote * 0.026);
-    const bec = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.018, 0.018), M.metal);
-    bec.position.set(s * (largeur - 0.11), 1.03, cote * 0.06);
-    const tige = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.018, 0.05), M.metal);
-    tige.position.set(s * (largeur - 0.06), 1.03, cote * 0.04);
-    pivot.add(plaque, bec, tige);
-  }
+  const pivot = new THREE.Group();
+  vantail(pivot, true, Math.min(0, s * largeur), Math.max(0, s * largeur), 0.01, haut, 0, 0.04, fini.modele, m);
+  for (const cote of [-1, 1]) poignee(pivot, true, s * (largeur - 0.05), 1.02, cote * 0.02, cote, fini.poignee, matiere(fini.pm), -s);
   const a = auDebut ? t.a0 + 0.04 : t.a1 - 0.04;
   const d = t.c + vers * 0.045;
   const angle = 1.45; // porte laissée ouverte
-  // direction du vantail fermé : le long du mur ; ouvert : vers la pièce
   if (t.horiz) {
     pivot.position.set(a, e, d);
     pivot.rotation.y = -s * vers * angle;
@@ -255,40 +304,34 @@ function menuiserie(t, e) {
   const ext = -t.vers;
   const y0 = e + t.allege;
   const y1 = e + t.haut;
+  const fini = finiOuverture(t.ouverture);
+  const m = matiere(fini.m);
+  const pm = matiere(fini.pm);
   if (type === 'porte') return porteBattante(t, e);
   if (type === 'fenetre' || type === 'portefenetre') {
-    const d0 = t.c + ext * 0.0;
+    const d0 = t.c;
     const d1 = t.c + ext * 0.06;
-    cadre(g, t, e, M.menuiserie, d0, d1, 0.045);
+    cadre(g, t, e, m, d0, d1, 0.045);
     const vantaux = t.a1 - t.a0 > 0.75 ? 2 : 1;
     const l = (t.a1 - t.a0 - 0.09) / vantaux;
     for (let i = 0; i < vantaux; i += 1) {
       const a0 = t.a0 + 0.045 + i * l;
       const bas = type === 'portefenetre' ? y0 + 0.4 : y0 + 0.045;
       const v = { ...t, a0, a1: a0 + l, allege: t.allege + (t.allege > 0 ? 0.045 : 0.001), haut: t.haut - 0.045 };
-      cadre(g, v, e, M.menuiserie, d0 - ext * 0.015, d1 - ext * 0.015, 0.055);
-      if (type === 'portefenetre') boiteMur(g, M.menuiserie, h, a0, a0 + l, y0 + 0.01, bas, d0, d1);
+      cadre(g, v, e, m, d0 - ext * 0.015, d1 - ext * 0.015, 0.055);
+      if (type === 'portefenetre') boiteMur(g, m, h, a0, a0 + l, y0 + 0.01, bas, d0, d1);
       boiteMur(g, M.vitre, h, a0 + 0.05, a0 + l - 0.05, bas, y1 - 0.1, t.c + ext * 0.025, t.c + ext * 0.03);
     }
-    poignee(g, h, vantaux === 2 ? (t.a0 + t.a1) / 2 + 0.03 : t.a1 - 0.075, type === 'portefenetre' ? e + 1 : (y0 + y1) / 2, d0 - ext * 0.015, -ext);
+    poignee(g, h, vantaux === 2 ? (t.a0 + t.a1) / 2 + 0.03 : t.a1 - 0.075, type === 'portefenetre' ? e + 1 : (y0 + y1) / 2, d0 - ext * 0.015, -ext, fini.poignee === 'plate' ? 'bec' : fini.poignee, pm, 1);
   } else if (type === 'entree') {
-    cadre(g, t, e, M.portesombre, t.c - 0.06, t.c + 0.06, 0.05);
-    const d = t.c - ext * 0.005;
-    boiteMur(g, M.portesombre, h, t.a0 + 0.05, t.a1 - 0.05, y0 + 0.01, y1 - 0.05, d, d + ext * 0.05);
-    const l = (t.a1 - t.a0 - 0.3) / 2;
-    const v = (t.haut - 0.35) / 4;
-    for (let i = 0; i < 2; i += 1) {
-      for (let j = 0; j < 4; j += 1) {
-        const a = t.a0 + 0.12 + i * (l + 0.06);
-        boiteMur(g, M.portesombre, h, a, a + l, y0 + 0.13 + j * v, y0 + 0.07 + (j + 1) * v, d - ext * 0.018, d + ext * 0.068);
-      }
-    }
-    poignee(g, h, t.a1 - 0.1, e + 1, d - ext * 0.018, -ext);
+    cadre(g, t, e, m, t.c - 0.06, t.c + 0.06, 0.05);
+    vantail(g, h, t.a0 + 0.05, t.a1 - 0.05, y0 + 0.01, y1 - 0.05, t.c + ext * 0.02, 0.055, fini.modele, m);
+    poignee(g, h, t.a1 - 0.1, e + 1, t.c - ext * 0.008, -ext, fini.poignee, pm, -1);
   } else if (type === 'garage') {
     const n = 4;
     const v = (t.haut - 0.02) / n;
     for (let i = 0; i < n; i += 1) {
-      boiteMur(g, M.menuiserie, h, t.a0, t.a1, y0 + i * v + 0.012, y0 + (i + 1) * v, t.c + ext * 0.02, t.c + ext * 0.06);
+      boiteMur(g, m, h, t.a0, t.a1, y0 + i * v + 0.012, y0 + (i + 1) * v, t.c + ext * 0.02, t.c + ext * 0.06);
     }
   } else if (type === 'placard') {
     const n = Math.max(2, 2 * Math.round((t.a1 - t.a0) / 0.8));
@@ -297,11 +340,63 @@ function menuiserie(t, e) {
     const d = t.c + t.vers * 0.03;
     for (let i = 0; i < n; i += 1) {
       const a = t.a0 + 0.045 + i * l;
-      boiteMur(g, M.placard, h, a + 0.003, a + l - 0.003, y0 + 0.02, y1 - 0.05, d - 0.012, d + 0.012);
-      if (i % 2 === 0) boiteMur(g, M.metal, h, a + l - 0.05, a + l - 0.022, y0 + 0.98, y0 + 1.008, d, d + t.vers * 0.04);
+      vantail(g, h, a + 0.003, a + l - 0.003, y0 + 0.02, y1 - 0.05, d, 0.024, fini.modele, m);
+      if (i % 2 === 0) boiteMur(g, pm, h, a + l - 0.05, a + l - 0.022, y0 + 0.98, y0 + 1.008, d, d + t.vers * 0.04);
     }
   }
   return g;
+}
+
+/* ---------- plinthes, corniches, interrupteurs ---------- */
+function habillage(projet, piece, r, e, H, trousDe, f) {
+  const g = new THREE.Group();
+  const p = f.plinthe;
+  const mp = matiere(p.m);
+  for (const cote of COTES) {
+    const h = horizontal(cote);
+    const { c } = ligne(projet, piece, cote);
+    const s = cote === 'N' || cote === 'O' ? 1 : -1;
+    const d = c + s * DEMI;
+    const [a0, a1] = h ? [r.x0, r.x1] : [r.y0, r.y1];
+    const lot = trousDe(cote);
+    if (p.style !== 'aucune') {
+      let curseur = a0;
+      const segment = (u0, u1) => {
+        if (u1 - u0 < 0.02) return;
+        boiteMur(g, mp, h, u0, u1, e, e + p.h, d, d + s * 0.014);
+        if (p.style === 'moulure') { boiteMur(g, mp, h, u0, u1, e, e + p.h * 0.72, d, d + s * 0.021); boiteMur(g, mp, h, u0, u1, e + p.h, e + p.h + 0.008, d, d + s * 0.008); }
+      };
+      for (const t of lot.filter((q) => q.allege < 0.02).sort((x, y) => x.a0 - y.a0)) { segment(curseur, t.a0); curseur = Math.max(curseur, t.a1); }
+      segment(curseur, a1);
+    }
+    if (f.plafond.corniche) {
+      const mc = matiere({ m: 'laque', c: f.plafond.c });
+      boiteMur(g, mc, h, a0, a1, e + H - 0.025, e + H, d, d + s * 0.07);
+      boiteMur(g, mc, h, a0, a1, e + H - 0.065, e + H - 0.025, d, d + s * 0.035);
+    }
+    const mi = matiere(f.inter.m);
+    for (const t of lot) {
+      if (!['porte', 'passage', 'arche', 'entree'].includes(t.ouverture.type)) continue;
+      // du côté de la poignée, là où il reste de la place
+      const fin = t.ouverture.gonds !== 'fin';
+      const essais = fin ? [t.a1 + 0.14, t.a0 - 0.14] : [t.a0 - 0.14, t.a1 + 0.14];
+      const a = essais.find((v) => v > a0 + 0.06 && v < a1 - 0.06 && !lot.some((q) => q !== t && v > q.a0 - 0.05 && v < q.a1 + 0.05));
+      if (a === undefined) continue;
+      const y = e + 1.1;
+      if (f.inter.style === 'rond') {
+        const o = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.044, 0.01, 24), mi);
+        if (h) o.rotation.x = Math.PI / 2; else o.rotation.z = Math.PI / 2;
+        o.position.set(...surMur(h, a, y, d + s * 0.005));
+        g.add(o);
+        boiteMur(g, mi, h, a - 0.012, a + 0.012, y - 0.016, y + 0.016, d, d + s * 0.018);
+      } else {
+        boiteMur(g, mi, h, a - 0.041, a + 0.041, y - 0.041, y + 0.041, d, d + s * 0.009);
+        if (f.inter.style === 'levier') boiteMur(g, mi, h, a - 0.005, a + 0.005, y - 0.004, y + 0.022, d, d + s * 0.03);
+        else boiteMur(g, mi, h, a - 0.027, a + 0.027, y - 0.027, y + 0.027, d, d + s * 0.013);
+      }
+    }
+  }
+  return fusionner(g);
 }
 
 /* ---------- cheminée ---------- */
@@ -503,6 +598,13 @@ function symbole(groupe, t, y, choisi) {
   }
 }
 
+/** Le plafond reçoit peu de lumière directe : on l'éclaircit légèrement. */
+const plafonds = new Map();
+function plafond(c) {
+  if (!plafonds.has(c)) plafonds.set(c, mat(c, { emissive: new THREE.Color(c).multiplyScalar(0.12) }));
+  return plafonds.get(c);
+}
+
 /* ---------- assemblage ---------- */
 export function construire(projet, selection) {
   const racine = new THREE.Group();
@@ -522,22 +624,31 @@ export function construire(projet, selection) {
 
     for (const piece of niveau.pieces) {
       const r = net(projet, piece);
-      const f = new Faces();
+      const fin = finitions(piece);
+      const parMatiere = new Map();
+      const trousDe = (cote) => {
+        const { c } = ligne(projet, piece, cote);
+        return trous.filter((t) => t.horiz === horizontal(cote) && Math.abs(t.c - c) < 0.02 && (t.piece === piece || t.voisin === piece));
+      };
       for (const cote of COTES) {
         const h = horizontal(cote);
         const { c } = ligne(projet, piece, cote);
         const s = cote === 'N' || cote === 'O' ? 1 : -1;
         const [a0, a1] = h ? [r.x0, r.x1] : [r.y0, r.y1];
-        const lot = trous.filter((t) => t.horiz === h && Math.abs(t.c - c) < 0.02 && (t.piece === piece || t.voisin === piece));
-        faceMur(f, h, a0, a1, e, H, c + s * DEMI, s, lot);
+        const mt = revetement('mur', fin.murs[cote] || fin.mur);
+        if (!parMatiere.has(mt)) parMatiere.set(mt, new Faces());
+        faceMur(parMatiere.get(mt), h, a0, a1, e, H, c + s * DEMI, s, trousDe(cote));
       }
-      const m = f.mesh(M.mur);
-      m.userData.piece = piece.id;
-      g.tout.add(m);
+      for (const [mt, f] of parMatiere) {
+        const m = f.mesh(mt);
+        m.userData.piece = piece.id;
+        g.tout.add(m);
+      }
+      if (piece.type !== 'escalier' && piece.type !== 'placard') g.tout.add(habillage(projet, piece, r, e, H, trousDe, fin));
       if (!cagesHaut.has(piece.id)) {
         const fs = new Faces();
-        sol(fs, r, e);
-        const ms = fs.mesh(M.sol);
+        sol(fs, r, e, 1, Boolean(fin.sol && fin.sol.r));
+        const ms = fs.mesh(fin.sol ? revetement('sol', fin.sol) : M.sol);
         ms.userData.piece = piece.id;
         ms.userData.sol = true;
         ms.userData.niveau = i;
@@ -547,12 +658,14 @@ export function construire(projet, selection) {
       if (!cagesBas.has(piece.id)) {
         const fp = new Faces();
         sol(fp, r, e + H, -1);
-        g.tout.add(fp.mesh(M.plafond));
+        g.tout.add(fp.mesh(plafond(fin.plafond.c)));
       }
       if (selection.niveau === i && selection.piece === piece.id) {
-        const fv = new Faces();
-        sol(fv, r, e + 0.008);
-        g.tout.add(fv.mesh(M.voile));
+        if (selection.voile) {
+          const fv = new Faces();
+          sol(fv, r, e + 0.008);
+          g.tout.add(fv.mesh(M.voile));
+        }
         const q = [[r.x0, r.y0], [r.x1, r.y0], [r.x1, r.y1], [r.x0, r.y1], [r.x0, r.y0]];
         ruban(g.tout, q, 0.045, e + 0.012, M.accent);
       }
@@ -592,19 +705,21 @@ export function construire(projet, selection) {
     g.enveloppe.add(toit.mesh(M.toit));
 
     // ouvertures
-    const ft = new Faces();
-    const fs = new Faces();
+    const lots = new Map();
+    const lot = (m) => { if (!lots.has(m)) lots.set(m, new Faces()); return lots.get(m); };
     for (const t of trous) {
       const dehors = t.voisin ? 0 : -t.vers;
-      tableau(ft, fs, t, e, t.c - (dehors < 0 ? FACADE : DEMI), t.c + (dehors > 0 ? FACADE : DEMI));
-      const m = menuiserie(t, e);
+      const fin = finitions(t.piece);
+      const mur = fin.murs[t.ouverture.cote] || fin.mur;
+      tableau(lot(mur.t === 'peinture' ? revetement('mur', mur) : M.mur), lot(fin.sol ? revetement('sol', fin.sol) : M.sol), t, e,
+        t.c - (dehors < 0 ? FACADE : DEMI), t.c + (dehors > 0 ? FACADE : DEMI));
+      const m = fusionner(menuiserie(t, e));
       g.objets.add(m);
       if (dehors) g.facades.push({ objets: [m], horiz: t.horiz, c: t.c, dehors });
       symbole(g.plan, t, e + H + 0.02, selection.niveau === i && selection.ouverture === t.ouverture.id);
     }
-    if (ft.p.length) g.tout.add(ft.mesh(M.mur));
-    if (fs.p.length) g.tout.add(fs.mesh(M.sol));
-    for (const o of niveau.objets) g.tout.add(cheminee(projet, niveau, o, e));
+    for (const [m, f] of lots) if (f.p.length) g.tout.add(f.mesh(m));
+    for (const o of niveau.objets) g.tout.add(fusionner(cheminee(projet, niveau, o, e)));
 
     racine.add(g.tout, g.coiffe, g.enveloppe, g.plan, g.objets);
     niveaux.push(g);
@@ -613,8 +728,8 @@ export function construire(projet, selection) {
   for (const esc of projet.escaliers) {
     const r = escalier(projet, esc);
     if (!r) continue;
-    racine.add(r.g);
-    niveaux[r.iBas + 1].tout.add(r.amorce);
+    racine.add(fusionner(r.g));
+    niveaux[r.iBas + 1].tout.add(fusionner(r.amorce));
     for (const i of [r.iBas, r.iBas + 1]) {
       const y = elevation(projet, i) + projet.niveaux[i].hauteur;
       const p = i === r.iBas ? r.plan : r.plan.clone();

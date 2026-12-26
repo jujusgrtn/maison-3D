@@ -1,120 +1,20 @@
-/* Interface : barre du haut, panneau de réglages, fenêtre projet. */
+/* Interface : barre du haut, onglets, réglages du plan, fenêtre projet. */
+import { COTES, NOMS_COTES, OUVERTURES, deplacerMur, dimensions, ligne, portions, resoudre } from './plan.js';
 import {
-  COTES, NOMS_COTES, OUVERTURES, deplacerMur, dimensions, ligne, portions, resoudre
-} from './plan.js';
-import {
-  annuler, charger, choisir, ecouter, etat, finGroupe, modifier, niveauActif, ouvertureActive,
+  annuler, charger, choisir, ecouter, etat, finGroupe, meubleActif, modifier, niveauActif, ouvertureActive,
   peutAnnuler, peutRetablir, pieceActive, prevenir, retablir
 } from './etat.js';
 import {
-  cadrer, capturer, changerVue, ecouterPiece, entrer, manette, pieceVisitee, piecesVisitables, reconstruire
+  basculerSoir, cadrer, capturer, changerVue, ecouterPiece, entrer, manette, pieceVisitee, piecesVisitables, reconstruire
 } from './vue.js';
 import { ajouterVersion, listerVersions, supprimerVersion } from './stockage.js';
 import { valider } from './schema.js';
 import { DEMO } from './demo.js';
-
-const $ = (id) => document.getElementById(id);
-const fmt = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const fmt1 = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 });
-
-function el(nom, attributs = {}, ...enfants) {
-  const e = document.createElement(nom);
-  for (const [k, v] of Object.entries(attributs)) {
-    if (k === 'class') e.className = v;
-    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
-    else if (v === true) e.setAttribute(k, '');
-    else if (v !== false && v !== null) e.setAttribute(k, v);
-  }
-  e.append(...enfants.filter((x) => x !== null));
-  return e;
-}
-
-let minuteur = 0;
-export function dire(message, duree = 3200) {
-  const a = $('astuce');
-  a.textContent = message;
-  a.classList.remove('cachee');
-  clearTimeout(minuteur);
-  minuteur = setTimeout(() => a.classList.add('cachee'), duree);
-}
-
-/* ---------- champs ---------- */
-let compteur = 0;
-
-/** Champ avec boutons moins / plus ; un appui long répète. */
-function pas({ libelle, cle, valeur, min, max, increment = 0.05, surChange }) {
-  compteur += 1;
-  const id = `pas-${compteur}`;
-  const champ = el('input', { type: 'text', inputmode: 'decimal', id, autocomplete: 'off', 'data-cle': cle });
-  champ.value = fmt.format(valeur);
-  const appliquer = (v) => {
-    const borne = Math.min(max, Math.max(min, Math.round(v * 1000) / 1000));
-    if (!surChange(borne)) dire('Impossible : une pièce voisine serait trop petite.');
-  };
-  champ.addEventListener('focus', () => champ.select());
-  champ.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') champ.blur(); });
-  champ.addEventListener('change', () => {
-    const v = Number.parseFloat(champ.value.replace(/\s|m/g, '').replace(',', '.'));
-    finGroupe();
-    if (Number.isFinite(v)) appliquer(v);
-    prevenir('panneau');
-  });
-  const bouton = (signe, texte) => {
-    const b = el('button', { type: 'button', class: 'bouton icone', 'aria-label': `${texte} : ${libelle}`, 'data-cle': `${cle}${signe}` }, signe > 0 ? '+' : '−');
-    b.addEventListener('click', (ev) => { if (ev.detail === 0) repeter(cle, signe * increment, min, max); });
-    b.addEventListener('pointerdown', () => appuiLong(() => repeter(cle, signe * increment, min, max)));
-    return b;
-  };
-  actionsPas.set(cle, { lire: () => valeur, appliquer });
-  return el('div', { class: 'pas' }, el('label', { for: id }, `${libelle} (m)`), bouton(-1, 'Diminuer'), champ, bouton(1, 'Augmenter'));
-}
-
-/* Le panneau est redessiné à chaque pas : on passe par une table pour que l'appui long survive. */
-const actionsPas = new Map();
-function repeter(cle, delta, min, max) {
-  const a = actionsPas.get(cle);
-  if (!a) return;
-  const v = a.lire();
-  const cible = Math.round((v + delta) * 100) / 100;
-  if (cible < min - 0.001 || cible > max + 0.001) return;
-  a.appliquer(cible);
-}
-let boucle = 0;
-function appuiLong(fn) {
-  arreter();
-  fn();
-  boucle = setTimeout(() => { boucle = setInterval(fn, 90); }, 420);
-}
-function arreter() { clearTimeout(boucle); clearInterval(boucle); }
-for (const ev of ['pointerup', 'pointercancel', 'blur']) window.addEventListener(ev, arreter);
-
-function segments(libelle, options, actuel, surChange) {
-  return el('div', { class: 'segments', role: 'group', 'aria-label': libelle },
-    ...options.map(([v, nom]) => el('button', { type: 'button', 'aria-pressed': String(v === actuel), 'data-cle': `${libelle}-${v}`, onclick: () => surChange(v) }, nom)));
-}
-
-function choix(libelle, options, actuel, surChange) {
-  compteur += 1;
-  const id = `choix-${compteur}`;
-  const s = el('select', { id, 'data-cle': libelle }, ...options.map(([v, nom]) => el('option', { value: v, selected: v === actuel }, nom)));
-  s.addEventListener('change', () => surChange(s.value));
-  return el('div', { class: 'champ' }, el('label', { for: id }, libelle), s);
-}
-
-const titre = (texte, sous, retour) => el('div', { class: 'titre' },
-  retour ? el('button', { type: 'button', class: 'bouton icone', 'aria-label': retour.nom, onclick: retour.fn }, fleche()) : null,
-  el('div', {}, el('h2', {}, texte), sous ? el('p', { class: 'sous-titre' }, sous) : ''));
-
-function fleche() {
-  const ns = 'http://www.w3.org/2000/svg';
-  const s = document.createElementNS(ns, 'svg');
-  s.setAttribute('viewBox', '0 0 24 24');
-  s.setAttribute('aria-hidden', 'true');
-  const p = document.createElementNS(ns, 'path');
-  p.setAttribute('d', 'm14 6-6 6 6 6');
-  s.append(p);
-  return s;
-}
+import { $, actionsPas, choix, continu, dire, el, fmt1, pas, segments, titre } from './champs.js';
+import { panneauFinitions } from './panneau-finitions.js';
+import { initMeubles, panneauCatalogue, panneauMeuble } from './panneau-meubles.js';
+import { panneauListe } from './panneau-liste.js';
+import { telecharger, nomFichier } from './fichiers.js';
 
 /* ---------- panneau ---------- */
 function panneauNiveau() {
@@ -210,9 +110,9 @@ function panneauOuverture(piece, o) {
   const glisse = el('input', { type: 'range', id: 'position', min: 0, max: long.toFixed(2), step: 0.01, 'data-cle': 'position' });
   glisse.value = ((t.a0 + t.a1) / 2 - l.a0 - 0.05).toFixed(2);
   glisse.addEventListener('input', () => {
-    glisseEnCours = true;
+    continu.actif = true;
     changer((q) => { q.pos = Number(glisse.value); }, 'position');
-    glisseEnCours = false;
+    continu.actif = false;
   });
   glisse.addEventListener('change', () => { finGroupe(); prevenir('panneau'); });
   const battant = o.type === 'porte' || o.type === 'entree';
@@ -243,27 +143,58 @@ function panneauOuverture(piece, o) {
   ];
 }
 
-let glisseEnCours = false;
+/** Pièce concernée par les finitions et le catalogue. */
+export function pieceCourante() {
+  if (pieceActive()) return pieceActive();
+  const visitee = etat.vue === 'visite' && niveauActif().pieces.find((p) => p.id === pieceVisitee());
+  return visitee || null;
+}
+function choixPiece() {
+  const p = pieceCourante();
+  const liste = niveauActif().pieces.filter((q) => q.type !== 'escalier' && q.type !== 'placard');
+  return choix('Pièce', [...(p ? [] : [['', 'Choisis une pièce']]), ...liste.map((q) => [q.id, q.nom])], p ? p.id : '', (id) => {
+    if (!id) return;
+    choisir(id);
+    if (etat.vue === 'visite') entrer(id);
+  });
+}
+
+const ONGLETS = [['plan', 'Plan'], ['finitions', 'Finitions'], ['meubles', 'Meubles'], ['liste', 'Liste']];
 let dernierPanneau = '';
 function dessinerPanneau() {
-  if (glisseEnCours) return;
-  const p = $('panneau');
+  if (continu.actif) return;
+  const p = $('panneau-corps');
   const cleActive = document.activeElement && p.contains(document.activeElement) ? document.activeElement.dataset.cle : null;
+  for (const b of document.querySelectorAll('[data-onglet]')) b.setAttribute('aria-pressed', String(b.dataset.onglet === etat.onglet));
   actionsPas.clear();
   const piece = pieceActive();
   const o = ouvertureActive();
+  const m = etat.fiche ? meubleActif() : null;
   let contenu;
-  if (piece && o) contenu = panneauOuverture(piece, o);
+  if (m) contenu = panneauMeuble(m);
+  else if (etat.onglet === 'finitions') contenu = [choixPiece(), ...panneauFinitions(pieceCourante())];
+  else if (etat.onglet === 'meubles') contenu = [choixPiece(), ...panneauCatalogue(pieceCourante())];
+  else if (etat.onglet === 'liste') contenu = panneauListe();
+  else if (piece && o) contenu = panneauOuverture(piece, o);
   else contenu = piece ? panneauPiece(piece) : panneauNiveau();
-  const cle = `${etat.niveau}/${etat.piece}/${etat.ouverture}`;
-  const haut = cle === dernierPanneau ? p.scrollTop : 0;
-  dernierPanneau = cle;
+  const cle = [etat.niveau, etat.onglet, etat.onglet === 'plan' ? etat.piece : '', etat.ouverture, m ? m.id : ''].join('/');
+  const zone = $('panneau');
+  const hauteurs = dessinerPanneau.hauteurs || (dessinerPanneau.hauteurs = new Map());
+  hauteurs.set(dernierPanneau, zone.scrollTop);
   p.replaceChildren(...contenu.filter(Boolean));
-  p.scrollTop = haut;
+  zone.scrollTop = cle === dernierPanneau || cle.includes('/meubles/') ? hauteurs.get(cle) || 0 : 0;
+  dernierPanneau = cle;
   if (cleActive) {
     const f = [...p.querySelectorAll('[data-cle]')].find((x) => x.dataset.cle === cleActive);
     if (f) f.focus({ preventScroll: true });
   }
+}
+function allerOnglet(k) {
+  etat.onglet = k;
+  etat.fiche = false;
+  etat.ouverture = null;
+  etat.meuble = null;
+  prevenir('selection');
 }
 
 /* ---------- barre ---------- */
@@ -281,13 +212,15 @@ function dessinerBarre() {
   $('barre-visite').hidden = !visite;
   $('manette').hidden = !visite;
   $('recadrer').hidden = visite;
+  $('soir').hidden = !visite;
+  $('soir').setAttribute('aria-pressed', String(etat.soir));
   if (visite) dessinerPiecesVisite();
 }
 
 function dessinerPiecesVisite() {
   const ici = pieceVisitee();
   $('pieces-visite').replaceChildren(...piecesVisitables().map((p) => el('button', {
-    type: 'button', class: 'bouton', 'aria-current': String(p.id === ici), onclick: () => entrer(p.id)
+    type: 'button', class: 'bouton', 'aria-current': String(p.id === ici), onclick: () => { etat.meuble = null; etat.piece = p.id; entrer(p.id); prevenir('selection'); }
   }, p.nom)));
 }
 
@@ -296,13 +229,14 @@ function allerNiveau(i) {
   etat.niveau = i;
   etat.piece = null;
   etat.ouverture = null;
+  etat.meuble = null;
   prevenir('niveau');
 }
 
 const AIDES = {
   dessus: 'Touche une pièce pour la modifier. Deux doigts pour zoomer.',
   '3d': 'Un doigt pour tourner, deux pour zoomer et déplacer.',
-  visite: 'Glisse pour regarder, touche le sol pour avancer.'
+  visite: 'Glisse pour regarder, touche le sol pour avancer, touche un meuble pour le régler.'
 };
 function allerVue(v) {
   if (v === etat.vue) return;
@@ -321,19 +255,6 @@ function panneauVisible(oui) {
 }
 
 /* ---------- fichiers ---------- */
-function nomFichier(ext) {
-  const base = etat.projet.nom.normalize('NFD').replace(/[^\w -]/g, '').trim().replace(/\s+/g, '-').toLowerCase();
-  return `${base || 'maison'}${ext}`;
-}
-function telecharger(blob, nom) {
-  const url = URL.createObjectURL(blob);
-  const a = el('a', { href: url, download: nom });
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 30000);
-}
-
 async function importer(fichier) {
   try {
     if (fichier.size > 5e6) throw new Error('Ce fichier est trop lourd pour être un projet.');
@@ -388,6 +309,9 @@ export function initUI() {
   $('annuler').addEventListener('click', annuler);
   $('retablir').addEventListener('click', retablir);
   $('recadrer').addEventListener('click', cadrer);
+  $('soir').addEventListener('click', () => { basculerSoir(); $('soir').setAttribute('aria-pressed', String(etat.soir)); });
+  for (const b of document.querySelectorAll('[data-onglet]')) b.addEventListener('click', () => allerOnglet(b.dataset.onglet));
+  initMeubles({ pieceCourante, montrer: () => panneauVisible(true) });
   $('basculer-panneau').addEventListener('click', () => panneauVisible($('panneau').hidden));
   window.addEventListener('keydown', (ev) => {
     if (!(ev.metaKey || ev.ctrlKey) || ev.key.toLowerCase() !== 'z' || ev.target.closest('input')) return;
@@ -450,7 +374,13 @@ export function initUI() {
   m.addEventListener('pointerup', lacher);
   m.addEventListener('pointercancel', lacher);
 
-  ecouterPiece(() => { if (etat.vue === 'visite') dessinerPiecesVisite(); });
+  ecouterPiece((id) => {
+    if (etat.vue !== 'visite') return;
+    // les finitions et le catalogue suivent la pièce visitée
+    if (!etat.meuble && etat.piece !== id) etat.piece = id;
+    dessinerPiecesVisite();
+    if (!$('panneau').hidden) dessinerPanneau();
+  });
   ecouter((quoi) => {
     if (quoi === 'panneau') { dessinerPanneau(); return; }
     reconstruire();

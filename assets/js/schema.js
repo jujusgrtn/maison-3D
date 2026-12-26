@@ -1,6 +1,9 @@
 /* Contrôle des fichiers importés. Rien n'est repris tel quel : chaque champ
    attendu est vérifié puis recopié, le reste est ignoré. */
 import { COTES, OUVERTURES, coherent } from './plan.js';
+import { MATIERES, REVETEMENTS } from './matieres.js';
+import { PARTIES, modele } from './catalogue.js';
+import { FACADES, INTERRUPTEURS, PLINTHES, POIGNEES, PORTES } from './finitions.js';
 
 const FORMAT = 'amenagement-maison';
 
@@ -21,6 +24,49 @@ function liste(v, max, quoi) {
   if (v === undefined) return [];
   if (!Array.isArray(v) || v.length > max) throw new Error(`Liste incorrecte : ${quoi}.`);
   return v;
+}
+
+const couleur = (v) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
+const parmi = (table, v) => typeof v === 'string' && Object.hasOwn(table, v);
+/** Les finitions illisibles sont simplement ignorées : elles ne bloquent pas l'ouverture. */
+function choixMatiere(v) {
+  return v && parmi(MATIERES, v.m) && couleur(v.c) ? { m: v.m, c: v.c.toLowerCase() } : null;
+}
+function revetement(quoi, v) {
+  if (!v || !parmi(REVETEMENTS[quoi], v.t) || !parmi(REVETEMENTS[quoi][v.t].motifs, v.motif) || !couleur(v.c)) return null;
+  const f = { t: v.t, motif: v.motif, c: v.c.toLowerCase() };
+  if (couleur(v.c2)) f.c2 = v.c2.toLowerCase();
+  if (v.r === true) f.r = true;
+  return f;
+}
+function lireFinitions(v) {
+  if (!v || typeof v !== 'object') return null;
+  const f = {};
+  const garder = (cle, valeur) => { if (valeur) f[cle] = valeur; };
+  garder('mur', revetement('mur', v.mur));
+  garder('sol', revetement('sol', v.sol));
+  if (v.murs && typeof v.murs === 'object') {
+    const murs = {};
+    for (const c of COTES) { const r = revetement('mur', v.murs[c]); if (r) murs[c] = r; }
+    f.murs = murs;
+  }
+  if (v.plafond && couleur(v.plafond.c)) f.plafond = { c: v.plafond.c, corniche: v.plafond.corniche === true };
+  if (v.plinthe && parmi(PLINTHES, v.plinthe.style) && choixMatiere(v.plinthe.m)) {
+    f.plinthe = { style: v.plinthe.style, h: Math.min(0.3, Math.max(0.03, Number(v.plinthe.h) || 0.07)), m: choixMatiere(v.plinthe.m) };
+  }
+  if (v.inter && parmi(INTERRUPTEURS, v.inter.style) && choixMatiere(v.inter.m)) f.inter = { style: v.inter.style, m: choixMatiere(v.inter.m) };
+  for (const cle of ['robinet', 'facade', 'plan']) garder(cle, choixMatiere(v[cle]));
+  if (parmi(FACADES, v.styleFacade)) f.styleFacade = v.styleFacade;
+  return Object.keys(f).length ? f : null;
+}
+function lireFini(v) {
+  if (!v || typeof v !== 'object') return null;
+  const f = {};
+  if (parmi(PORTES, v.modele)) f.modele = v.modele;
+  if (parmi(POIGNEES, v.poignee)) f.poignee = v.poignee;
+  if (choixMatiere(v.m)) f.m = choixMatiere(v.m);
+  if (choixMatiere(v.pm)) f.pm = choixMatiere(v.pm);
+  return Object.keys(f).length ? f : null;
 }
 
 export function valider(brut) {
@@ -50,13 +96,12 @@ export function valider(brut) {
     return [v[0], v[1]];
   };
   const niveaux = liste(brut.niveaux, 5, 'les niveaux').map((n, i) => {
-    const pieces = liste(n.pieces, 60, 'les pièces').map((p) => ({
-      id: unique(p.id, 'une pièce'),
-      nom: texte(p.nom, 'Pièce'),
-      type: texte(p.type, 'autre'),
-      x: paire(p.x, 'x'),
-      y: paire(p.y, 'y')
-    }));
+    const pieces = liste(n.pieces, 60, 'les pièces').map((p) => {
+      const q = { id: unique(p.id, 'une pièce'), nom: texte(p.nom, 'Pièce'), type: texte(p.type, 'autre'), x: paire(p.x, 'x'), y: paire(p.y, 'y') };
+      const f = lireFinitions(p.finitions);
+      if (f) q.finitions = f;
+      return q;
+    });
     const connues = new Set(pieces.map((p) => p.id));
     const dansPiece = (v) => {
       if (!connues.has(v)) throw new Error('Un élément est rattaché à une pièce inconnue.');
@@ -73,7 +118,9 @@ export function valider(brut) {
       pieces,
       ouvertures: liste(n.ouvertures, 200, 'les ouvertures').map((o) => {
         if (!Object.hasOwn(OUVERTURES, o.type)) throw new Error('Type d\u2019ouverture inconnu.');
+        const fini = lireFini(o.fini);
         return {
+          ...(fini ? { fini } : {}),
           id: unique(o.id, 'une ouverture'),
           type: o.type,
           piece: dansPiece(o.piece),
@@ -96,6 +143,25 @@ export function valider(brut) {
           pos: nombre(o.pos, 0, 200, 'la position de la cheminée'),
           inverse: o.inverse === true
         };
+      }),
+      meubles: liste(n.meubles, 400, 'les meubles').filter((m) => m && modele(m.modele)).map((m) => {
+        const mod = modele(m.modele);
+        const mat = {};
+        for (const [k, v] of Object.entries(m.mat || {})) if (parmi(PARTIES, k) && choixMatiere(v)) mat[k] = choixMatiere(v);
+        const dim = Array.isArray(m.dim) && m.dim.length === 3 ? m.dim.map((v) => nombre(v, 0.002, 12, 'les dimensions d\u2019un meuble')) : [...mod.dim];
+        const q = {
+          id: unique(m.id, 'un meuble'),
+          modele: mod.id,
+          piece: dansPiece(m.piece),
+          x: nombre(m.x, -50, 200, 'la position d\u2019un meuble'),
+          y: nombre(m.y, -50, 200, 'la position d\u2019un meuble'),
+          rot: nombre(m.rot, -3600, 3600, 'la rotation d\u2019un meuble'),
+          dim,
+          mat
+        };
+        if (typeof m.z === 'number' && Number.isFinite(m.z)) q.z = Math.min(6, Math.max(0, m.z));
+        if (m.libre === true) q.libre = true;
+        return q;
       })
     };
   });

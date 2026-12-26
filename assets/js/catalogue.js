@@ -1,0 +1,392 @@
+/* Catalogue : la liste des modèles, leurs dimensions et leurs matières de départ. */
+import { Atelier } from './atelier.js';
+import { FABRIQUE } from './meubles.js';
+import { estSpecial, matiere, special } from './matieres.js';
+
+export const RAYONS = [
+  ['salon', 'Salon'], ['cuisine', 'Cuisine'], ['repas', 'Salle à manger'], ['chambre', 'Chambres'], ['bain', 'Salle de bain'],
+  ['bureau', 'Bureau'], ['entree', 'Entrée'], ['cellier', 'Cellier'], ['rangement', 'Rangements'], ['lumiere', 'Luminaires'],
+  ['tapis', 'Tapis'], ['rideaux', 'Rideaux'], ['plante', 'Plantes'], ['deco', 'Déco']
+];
+
+/** Parties modifiables : [nom affiché, usage]. */
+export const PARTIES = {
+  tissu: ['Tissu', 'tissu'], bois: ['Bois', 'bois'], structure: ['Structure', 'structure'], plateau: ['Plateau', 'plateau'],
+  facade: ['Façades', 'facade'], plan: ['Plan de travail', 'plan'], caisson: ['Caissons', 'structure'], cuve: ['Évier', 'ceramique'],
+  robinet: ['Robinetterie', 'robinet'], assise: ['Assise', 'bois'], pied: ['Pieds', 'structure'], metal: ['Métal et poignées', 'metal'],
+  fibre: ['Tressage', 'fibre'], cannage: ['Cannage', 'fibre'], coussin: ['Coussins et textiles', 'tissu'], couette: ['Couette', 'tissu'], plaid: ['Plaid', 'tissu'],
+  tapis: ['Tapis', 'tapis'], motif: ['Motif', 'tapis'], motif2: ['Second motif', 'tapis'], cadre: ['Cadre', 'metal'], abat: ['Abat-jour', 'abat'],
+  verreabat: ['Verre', 'abat'], pot: ['Pot ou vase', 'pot'], ceramique: ['Céramique', 'ceramique'], receveur: ['Receveur', 'ceramique'],
+  tablier: ['Habillage', 'mural'], coffrage: ['Coffrage', 'mural'], mural: ['Revêtement', 'mural'], hotte: ['Hotte', 'mural'],
+  carrosserie: ['Couleur', 'metal'], socle: ['Socle', 'plan'], laque: ['Profilé', 'menuiserie'], accent: ['Couleur', 'metal']
+};
+
+const B = (c) => ({ m: 'bois', c });
+const T = (c, m = 'lin') => ({ m, c });
+const L = (c) => ({ m: 'laque', c });
+const CLAIR = B('#e3c9a3');
+const CHENE = B('#cfa878');
+const NOYER = B('#8d6240');
+const LAITON = { m: 'metal', c: '#c79a55' };
+const NOIR = { m: 'metal', c: '#26282a' };
+const INOX = { m: 'metal', c: '#c3c7c8' };
+const TERRA = '#c06a40';
+const BLANC = L('#ffffff');
+const CASSE = L('#f7f3ec');
+const TRAV = { m: 'pierre', c: '#e6d9c4' };
+const ROTIN = { m: 'rotin', c: '#d3b283' };
+const CANNAGE = { m: 'cannage', c: '#d3b283' };
+
+const DEFAUTS = {
+  tissu: T('#dccbb2'), bois: CHENE, structure: CHENE, plateau: CHENE, facade: CASSE, plan: CHENE, caisson: CASSE, cuve: { m: 'ceramique', c: '#ffffff' },
+  robinet: LAITON, assise: CHENE, pied: CHENE, metal: LAITON, fibre: CANNAGE, coussin: T(TERRA), couette: T('#eee5d6'), plaid: T('#8f7b68'),
+  tapis: { m: 'jute', c: '#d3b283' }, motif: L('#c8744a'), motif2: L('#e2b094'), cadre: CHENE, abat: ROTIN, verreabat: { m: 'verre', c: '#e4f0f0' },
+  pot: { m: 'terre', c: '#b9653f' }, ceramique: { m: 'ceramique', c: '#ffffff' }, receveur: { m: 'ceramique', c: '#ffffff' }, tablier: BLANC, coffrage: CASSE,
+  mural: { m: 'zellige', c: '#f7f3ec' }, hotte: CASSE, carrosserie: L('#ffffff'), socle: { m: 'marbre', c: '#f4f1ec' }, laque: BLANC, accent: L('#4a5d68'),
+  cannage: CANNAGE, livre1: L('#c8744a'), livre2: L('#e9dcc6'), livre3: L('#7d8a6a'), fond: L('#f7f3ec'), papier: BLANC, couvercle: CHENE,
+  miroir: { m: 'miroir', c: '#dfe7e8' }, fruit1: L('#d98a3d'), fruit2: L('#b9bd5b')
+};
+
+const LISTE = [];
+/** id, nom, rayon, type, fabrique, options, [l, p, h], matières, extra */
+function m(id, nom, rayon, type, fn, o, dim, mat = {}, extra = {}) {
+  LISTE.push({ id, nom, rayon, type, fn, o, dim, mat, pose: 'sol', ...extra });
+}
+const MUR = (z, extra) => ({ pose: 'mur', z, adosse: true, ...extra });
+const DOS = { adosse: true };
+const SUP = { support: true };
+const DOSSUP = { adosse: true, support: true };
+const PLAF = { pose: 'plafond' };
+const SUR = { pose: 'dessus' };
+const c = (...t) => ({ cases: t.map((x) => (typeof x === 'string' ? { t: x } : x)) });
+
+/* salon */
+m('canape-2', 'Canapé 2 places', 'salon', 'Canapé', 'canape', { places: 2 }, [1.7, 0.95, 0.82], {}, { ...DOS, support: 0.44 });
+m('canape-3', 'Canapé 3 places', 'salon', 'Canapé', 'canape', { places: 3 }, [2.25, 0.95, 0.82], {}, { ...DOS, support: 0.44 });
+m('canape-angle-d', 'Canapé d\u2019angle à droite', 'salon', 'Canapé', 'canape', { angle: 1 }, [2.7, 1.75, 0.8], {}, { ...DOS, support: 0.44 });
+m('canape-angle-g', 'Canapé d\u2019angle à gauche', 'salon', 'Canapé', 'canape', { angle: -1 }, [2.7, 1.75, 0.8], {}, { ...DOS, support: 0.44 });
+m('canape-rond', 'Canapé arrondi bouclette', 'salon', 'Canapé', 'canape', { places: 1, rond: true, hp: 0.02, bras: 0.24, hbras: 0.64 }, [2.1, 1, 0.76], { tissu: T('#eee5d6', 'boucle') }, { ...DOS, support: 0.44 });
+m('canape-velours', 'Canapé velours', 'salon', 'Canapé', 'canape', { places: 2, hp: 0.15, bras: 0.13 }, [2, 0.9, 0.84], { tissu: T('#c06a40', 'velours'), coussin: T('#eee5d6'), pied: LAITON }, { ...DOS, support: 0.44 });
+m('canape-cuir', 'Canapé cuir', 'salon', 'Canapé', 'canape', { places: 3, bras: 0.16 }, [2.15, 0.92, 0.8], { tissu: { m: 'cuir', c: '#a5653a' }, coussin: T('#eee5d6') }, { ...DOS, support: 0.44 });
+m('canape-lit', 'Canapé convertible', 'salon', 'Canapé', 'convertible', { places: 2, hp: 0.04, bras: 0.15 }, [1.95, 0.98, 0.86], { tissu: T('#bda88d') }, { ...DOS, support: 0.44 });
+m('meridienne', 'Méridienne', 'salon', 'Canapé', 'canape', { places: 1, sansBras: true, hp: 0.14 }, [0.9, 1.5, 0.78], { tissu: T('#a3aa86', 'velours') }, { ...DOS, support: 0.44 });
+m('fauteuil-club', 'Fauteuil', 'salon', 'Fauteuil', 'fauteuil', {}, [0.86, 0.88, 0.8], {}, {});
+m('fauteuil-boule', 'Fauteuil enveloppant', 'salon', 'Fauteuil', 'fauteuil', { style: 'boule' }, [0.86, 0.84, 0.74], { tissu: T('#eee5d6', 'boucle') });
+m('fauteuil-bois', 'Fauteuil bois et tissu', 'salon', 'Fauteuil', 'fauteuil', { style: 'bois' }, [0.7, 0.8, 0.82]);
+m('fauteuil-rotin', 'Fauteuil en rotin', 'salon', 'Fauteuil', 'fauteuil', { style: 'rotin' }, [0.74, 0.7, 0.84], { fibre: ROTIN, metal: NOIR, tissu: T('#eee5d6') });
+m('pouf-rond', 'Pouf cannelé', 'salon', 'Pouf', 'pouf', { style: 'cannele' }, [0.5, 0.5, 0.42], { tissu: T(TERRA, 'velours') }, SUP);
+m('pouf-jute', 'Pouf en jute', 'salon', 'Pouf', 'pouf', { style: 'tresse' }, [0.55, 0.55, 0.36], { fibre: { m: 'jute', c: '#d3b283' } }, SUP);
+m('pouf-carre', 'Repose-pieds', 'salon', 'Pouf', 'pouf', {}, [0.7, 0.55, 0.4], {}, SUP);
+m('table-cannelee', 'Table basse cannelée', 'salon', 'Table basse', 'tableBasse', { style: 'cannelee' }, [0.85, 0.85, 0.36], { bois: B('#efe4d2'), plateau: B('#efe4d2') }, SUP);
+m('table-galet', 'Table basse galet', 'salon', 'Table basse', 'tableBasse', { style: 'galet' }, [1.15, 0.7, 0.36], { plateau: TRAV }, SUP);
+m('table-gigogne', 'Tables gigognes', 'salon', 'Table basse', 'tableBasse', { style: 'gigogne' }, [1, 0.8, 0.44], {}, SUP);
+m('table-basse-bois', 'Table basse en bois', 'salon', 'Table basse', 'tableBasse', { tablette: true }, [1.1, 0.6, 0.4], {}, SUP);
+m('table-basse-bloc', 'Table basse bloc', 'salon', 'Table basse', 'tableBasse', { style: 'bloc' }, [1.1, 0.65, 0.34], {}, SUP);
+m('bout-canape', 'Bout de canapé', 'salon', 'Table basse', 'tableBasse', { forme: 'rond' }, [0.45, 0.45, 0.5], {}, SUP);
+m('meuble-tv', 'Meuble TV suspendu', 'salon', 'Meuble TV', 'meuble', { cols: [c('p'), c('p'), c('p')], assise: 'suspendu', poi: 'aucune' }, [1.9, 0.4, 0.34], {}, MUR(0.22, SUP));
+m('meuble-tv-cannage', 'Meuble TV cannage', 'salon', 'Meuble TV', 'meuble', { cols: [c('p'), c('o', 'o'), c('p')], style: 'cannage', hp: 0.16, pied: 'bois', poi: 'bouton' }, [1.6, 0.4, 0.52], {}, DOSSUP);
+m('meuble-tv-bas', 'Meuble TV tiroirs', 'salon', 'Meuble TV', 'meuble', { cols: [c('t'), c('o'), c('t')], assise: 'socle', hp: 0.05, face: 'facade' }, [1.8, 0.42, 0.42], { facade: CHENE }, DOSSUP);
+m('tele-55', 'Téléviseur 55 pouces', 'salon', 'Télévision', 'tele', { pied: true }, [1.23, 0.22, 0.76], {}, SUR);
+m('tele-mur', 'Téléviseur mural 65 pouces', 'salon', 'Télévision', 'tele', {}, [1.45, 0.05, 0.83], {}, MUR(0.9));
+m('enfilade-cannage', 'Buffet cannage', 'salon', 'Buffet', 'meuble', { cols: [c('p'), c('p'), c('p')], style: 'cannage', hp: 0.17, pied: 'bois', poi: 'bouton' }, [1.5, 0.42, 0.8], {}, DOSSUP);
+m('enfilade-cannelee', 'Buffet cannelé', 'salon', 'Buffet', 'meuble', { cols: [c('p'), c('p'), c('p')], style: 'cannele', assise: 'socle', hp: 0.06, poi: 'aucune' }, [1.6, 0.42, 0.76], {}, DOSSUP);
+
+/* cuisine */
+const bas = (id, nom, o, l, extra = {}) => m(id, nom, 'cuisine', 'Meuble bas', 'cuisineBas', o, [l, 0.62, 0.9], {}, { ...DOSSUP, cuisine: true, ...extra });
+bas('bas-porte', 'Bas 1 porte', { cols: [c({ t: 'p', d: 1 })] }, 0.6);
+bas('bas-2portes', 'Bas 2 portes', { cols: [c({ t: 'p', d: 2 })] }, 0.8);
+bas('bas-tiroirs', 'Bas 3 tiroirs', { cols: [c({ t: 't', h: 0.6 }, 't', 't')] }, 0.6);
+bas('bas-casseroles', 'Bas casseroliers', { cols: [c('t', 't')] }, 0.8);
+bas('bas-etroit', 'Bas étroit', { cols: [c({ t: 'p', d: 1 })] }, 0.3);
+bas('bas-ouvert', 'Bas ouvert', { cols: [c({ t: 'o', n: 1 })] }, 0.6);
+m('bas-angle', 'Bas d\u2019angle', 'cuisine', 'Meuble bas', 'cuisineAngle', {}, [0.95, 0.95, 0.9], {}, { ...DOSSUP, cuisine: true, coin: true });
+bas('evier-1', 'Évier 1 bac', { cols: [c({ t: 'p', d: 2 })], evier: 1 }, 0.8, { type: 'Évier' });
+bas('evier-2', 'Évier 2 bacs', { cols: [c({ t: 'p', d: 2 })], evier: 2 }, 1.2, { type: 'Évier' });
+bas('lave-vaisselle', 'Lave-vaisselle intégré', { cols: [c({ t: 'p', d: 1 })], lave: true }, 0.6, { type: 'Électroménager' });
+bas('four-plaque', 'Four et plaque', { four: true, plaque: true }, 0.6, { type: 'Électroménager' });
+bas('plaque-tiroirs', 'Plaque sur tiroirs', { cols: [c({ t: 't', h: 0.6 }, 't', 't')], plaque: true }, 0.8, { type: 'Électroménager' });
+const haut = (id, nom, o, dim, z = 1.4) => m(id, nom, 'cuisine', 'Meuble haut', 'cuisineHaut', o, dim, {}, MUR(z, { cuisine: true }));
+haut('haut-porte', 'Haut 1 porte', { cols: [c({ t: 'p', d: 1 })] }, [0.6, 0.36, 0.65]);
+haut('haut-2portes', 'Haut 2 portes', { cols: [c({ t: 'p', d: 2 })] }, [0.8, 0.36, 0.65]);
+haut('haut-vitre', 'Haut vitré', { cols: [c({ t: 'v', d: 2 })] }, [0.8, 0.36, 0.65]);
+haut('haut-ouvert', 'Haut ouvert', { ouvert: true }, [0.8, 0.3, 0.65]);
+m('colonne-four', 'Colonne four et micro-ondes', 'cuisine', 'Colonne', 'colonne', { four: true }, [0.6, 0.62, 2.05], {}, { ...DOS, cuisine: true });
+m('colonne-frigo', 'Réfrigérateur intégré', 'cuisine', 'Colonne', 'colonne', { cases: [{ t: 'p', h: 1.4, d: 1 }, { t: 'p', h: 0.7, d: 1 }] }, [0.6, 0.62, 2.05], {}, { ...DOS, cuisine: true });
+m('colonne-range', 'Colonne garde-manger', 'cuisine', 'Colonne', 'colonne', {}, [0.6, 0.62, 2.05], {}, { ...DOS, cuisine: true });
+m('frigo', 'Réfrigérateur', 'cuisine', 'Électroménager', 'frigo', {}, [0.6, 0.66, 1.85], { metal: INOX, carrosserie: INOX }, DOS);
+m('frigo-us', 'Réfrigérateur américain', 'cuisine', 'Électroménager', 'frigo', { americain: true }, [0.91, 0.72, 1.78], { metal: INOX, carrosserie: INOX }, DOS);
+m('frigo-retro', 'Réfrigérateur rétro', 'cuisine', 'Électroménager', 'frigo', { retro: true }, [0.6, 0.66, 1.6], { metal: INOX, carrosserie: L('#efe6d8') }, DOS);
+m('piano', 'Piano de cuisson', 'cuisine', 'Électroménager', 'piano', {}, [0.9, 0.62, 0.91], { carrosserie: L('#3a3c3c') }, DOSSUP);
+m('cuisiniere', 'Cuisinière', 'cuisine', 'Électroménager', 'piano', {}, [0.6, 0.62, 0.9], { metal: INOX }, DOSSUP);
+m('hotte-inox', 'Hotte murale', 'cuisine', 'Hotte', 'hotte', {}, [0.6, 0.48, 0.55], { metal: INOX }, MUR(1.5));
+m('hotte-cloche', 'Hotte maçonnée', 'cuisine', 'Hotte', 'hotte', { style: 'cloche' }, [1, 0.5, 0.6], {}, MUR(1.5));
+m('ilot', 'Îlot central', 'cuisine', 'Îlot', 'ilot', {}, [1.6, 0.8, 0.92], {}, { ...SUP, cuisine: true });
+m('ilot-snack', 'Îlot avec coin repas', 'cuisine', 'Îlot', 'ilot', { snack: true }, [1.8, 1, 0.92], {}, { ...SUP, cuisine: true });
+m('plan', 'Plan de travail seul', 'cuisine', 'Plan et crédence', 'planTravail', {}, [1.2, 0.64, 0.038], {}, MUR(0.862, { cuisine: true, support: true }));
+m('credence', 'Crédence', 'cuisine', 'Plan et crédence', 'credence', {}, [1.8, 0.012, 0.5], {}, MUR(0.9));
+m('credence-led', 'Crédence éclairée', 'cuisine', 'Plan et crédence', 'credence', { led: true }, [1.8, 0.012, 0.5], {}, MUR(0.9));
+m('desserte', 'Desserte à roulettes', 'cuisine', 'Îlot', 'desserte', {}, [0.8, 0.45, 0.86], { metal: NOIR }, SUP);
+m('poubelle', 'Poubelle', 'cuisine', 'Accessoire', 'poubelle', {}, [0.3, 0.3, 0.62], { metal: INOX });
+m('vaisselle', 'Vaisselle', 'cuisine', 'Accessoire', 'vaisselle', {}, [0.45, 0.25, 0.09], { pot: { m: 'terre', c: '#ead8c3' } }, SUR);
+m('fruits', 'Coupe de fruits', 'cuisine', 'Accessoire', 'fruits', {}, [0.28, 0.28, 0.15], { pot: { m: 'bois', c: '#b78a5a' } }, SUR);
+
+/* repas */
+const table = (id, nom, o, dim, mat) => m(id, nom, 'repas', 'Table', 'table', o, dim, mat, SUP);
+table('table-ovale', 'Table ovale', { forme: 'ovale', pied: 'colonnes' }, [2, 1, 0.75]);
+table('table-bois', 'Table rectangulaire', {}, [1.8, 0.9, 0.75]);
+table('table-metal', 'Table pieds métal', { pied: 'u' }, [1.8, 0.9, 0.75], { structure: NOIR });
+table('table-ferme', 'Table tréteaux', { pied: 'treteau' }, [2, 0.95, 0.76]);
+table('table-ronde', 'Table ronde', { forme: 'rond', pied: 'croix' }, [1.2, 1.2, 0.75]);
+table('table-tulipe', 'Table tulipe', { forme: 'rond', pied: 'tulipe' }, [1.1, 1.1, 0.74], { plateau: { m: 'marbre', c: '#f4f1ec' }, structure: BLANC });
+table('table-bistrot', 'Table bistrot', { forme: 'rond', pied: 'tulipe' }, [0.7, 0.7, 0.75], { plateau: { m: 'marbre', c: '#f4f1ec' }, structure: NOIR });
+const chaise = (id, nom, o, dim, mat, type = 'Chaise') => m(id, nom, 'repas', type, 'chaise', o, dim, mat, { support: o.hAssise || 0.46 });
+chaise('chaise-coque', 'Chaise enveloppante', { style: 'coque' }, [0.56, 0.54, 0.78], { tissu: T('#eee5d6', 'boucle') });
+chaise('chaise-tissu', 'Chaise tissu', { style: 'tissu' }, [0.47, 0.54, 0.84]);
+chaise('chaise-velours', 'Chaise velours', { style: 'coque' }, [0.54, 0.54, 0.8], { tissu: T(TERRA, 'velours'), pied: LAITON });
+chaise('chaise-cannage', 'Chaise cannage', { style: 'cannage' }, [0.46, 0.5, 0.82]);
+chaise('chaise-bistrot', 'Chaise bistrot', { style: 'bistrot' }, [0.42, 0.48, 0.88], { pied: NOYER, assise: NOYER });
+chaise('chaise-barreaux', 'Chaise à barreaux', { style: 'barreaux' }, [0.46, 0.48, 0.82]);
+chaise('tabouret-bar', 'Tabouret de bar', { style: 'tabouret', haut: true, hAssise: 0.65 }, [0.4, 0.4, 0.65], {}, 'Tabouret');
+chaise('tabouret-dossier', 'Tabouret à dossier', { style: 'cannage', haut: true, hAssise: 0.65 }, [0.44, 0.46, 0.95], {}, 'Tabouret');
+chaise('tabouret-bas', 'Tabouret bas', { style: 'tabouret' }, [0.36, 0.36, 0.45], {}, 'Tabouret');
+m('banc-bois', 'Banc en bois', 'repas', 'Banc', 'banc', {}, [1.5, 0.35, 0.45], {}, SUP);
+m('banc-tissu', 'Banquette', 'repas', 'Banc', 'banc', { tissu: true }, [1.2, 0.42, 0.46], {}, SUP);
+m('vaisselier', 'Vaisselier vitré', 'repas', 'Vaisselier', 'meuble', { cols: [c({ t: 'v', h: 1.5, d: 2 }, { t: 'p', h: 0.9, d: 2 })], style: 'cadre', hp: 0.12, pied: 'bois', poi: 'bouton' }, [1, 0.42, 1.85], {}, DOS);
+m('buffet-haut', 'Buffet haut cannage', 'repas', 'Vaisselier', 'meuble', { cols: [c('p'), c('p')], style: 'cannage', hp: 0.18, pied: 'bois', poi: 'bouton' }, [0.9, 0.4, 1.3], {}, DOSSUP);
+m('buffet-bas', 'Buffet 4 portes', 'repas', 'Vaisselier', 'meuble', { cols: [c('p'), c('p'), c('p'), c('p')], style: 'cadre', hp: 0.14, pied: 'bois', face: 'facade' }, [1.8, 0.45, 0.85], { facade: L('#b9bd9b') }, DOSSUP);
+
+/* chambre */
+const lit = (id, nom, o, dim, mat) => m(id, nom, 'chambre', 'Lit', 'lit', o, dim, mat, { ...DOS, support: 0.54 });
+lit('lit-tissu', 'Lit tête tissu 160', {}, [1.68, 2.15, 1.1]);
+lit('lit-capiton', 'Lit tête matelassée 160', { capiton: true }, [1.68, 2.15, 1.15], { tissu: T('#bda88d', 'velours') });
+lit('lit-cannage', 'Lit cannage 160', { tete: 'cannage' }, [1.68, 2.12, 1.1]);
+lit('lit-cannele', 'Lit tasseaux 160', { tete: 'cannele', large: 0.5 }, [2.18, 2.12, 1.05]);
+lit('lit-arche', 'Lit tête arrondie 160', { tete: 'arche' }, [1.68, 2.12, 1.15]);
+lit('lit-coffre', 'Lit coffre 160', { coffre: true }, [1.68, 2.15, 1.05], { tissu: T('#eee5d6', 'boucle') });
+lit('lit-tiroirs', 'Lit à tiroirs 140', { tete: 'planche', coffre: true, tiroirs: true }, [1.48, 2.05, 0.95]);
+lit('lit-baldaquin', 'Lit à baldaquin 160', { tete: 'planche', baldaquin: true }, [1.72, 2.15, 2]);
+lit('lit-180', 'Lit tête tissu 180', {}, [1.88, 2.15, 1.15], { tissu: T('#8f7b68') });
+lit('lit-140', 'Lit bois 140', { tete: 'planche' }, [1.48, 2.05, 0.95]);
+lit('lit-90', 'Lit simple 90', { tete: 'planche', plaid: false }, [0.98, 2.05, 0.9]);
+m('berceau', 'Lit bébé', 'chambre', 'Lit', 'berceau', {}, [1.26, 0.66, 0.9], {}, DOS);
+const chevet = (id, nom, o, dim, mat, extra = DOSSUP) => m(id, nom, 'chambre', 'Chevet', 'meuble', o, dim, mat, extra);
+chevet('chevet-tiroir', 'Chevet tiroir et niche', { cols: [c('t', 'o')], hp: 0.12, pied: 'bois', poi: 'bouton' }, [0.45, 0.38, 0.52]);
+chevet('chevet-cannage', 'Chevet cannage', { cols: [c('p')], style: 'cannage', hp: 0.16, pied: 'bois', poi: 'bouton' }, [0.42, 0.36, 0.55]);
+chevet('chevet-suspendu', 'Chevet suspendu', { cols: [c('t')], assise: 'suspendu', poi: 'aucune' }, [0.45, 0.32, 0.18], {}, MUR(0.42, SUP));
+m('chevet-rond', 'Chevet rond cannelé', 'chambre', 'Chevet', 'tableBasse', { style: 'cannelee' }, [0.42, 0.42, 0.48], {}, SUP);
+const commode = (id, nom, o, dim, mat) => m(id, nom, 'chambre', 'Commode', 'meuble', o, dim, mat, DOSSUP);
+commode('commode-3', 'Commode 3 tiroirs', { cols: [c('t', 't', 't')], hp: 0.14, pied: 'bois', poi: 'bouton' }, [0.9, 0.45, 0.82]);
+commode('commode-6', 'Commode 6 tiroirs', { cols: [c('t', 't', 't'), c('t', 't', 't')], hp: 0.12, pied: 'bois', face: 'facade' }, [1.4, 0.45, 0.8], { facade: CASSE });
+commode('commode-cannelee', 'Commode cannelée', { cols: [c('t', 't', 't')], style: 'cannele', assise: 'socle', hp: 0.05, poi: 'aucune' }, [1, 0.45, 0.8]);
+commode('chiffonnier', 'Chiffonnier', { cols: [c('t', 't', 't', 't', 't')], hp: 0.12, pied: 'bois', poi: 'bouton' }, [0.5, 0.4, 1.15]);
+const armoire = (id, nom, o, dim, mat, type = 'Armoire') => m(id, nom, 'chambre', type, 'armoire', o, dim, mat, DOS);
+armoire('armoire-2', 'Armoire 2 portes', { tiroir: true }, [1, 0.58, 2], { facade: CHENE });
+armoire('armoire-cadre', 'Armoire moulurée', { facade: 'cadre', assise: 'pieds', poi: 'bouton' }, [1.2, 0.58, 1.95]);
+armoire('armoire-cannage', 'Armoire cannage', { facade: 'cannage', assise: 'pieds', poi: 'bouton' }, [1, 0.55, 1.9], { facade: CHENE });
+armoire('armoire-coulissante', 'Armoire coulissante', { coulissante: true }, [1.8, 0.64, 2.05], { facade: CHENE });
+armoire('armoire-miroir', 'Armoire coulissante miroir', { coulissante: true, miroir: true }, [1.8, 0.64, 2.05]);
+armoire('dressing', 'Dressing ouvert', { dressing: true }, [1.8, 0.55, 2.05], { facade: CHENE }, 'Dressing');
+m('portant', 'Portant à vêtements', 'chambre', 'Dressing', 'portant', {}, [1.1, 0.48, 1.55], { metal: NOIR });
+m('coiffeuse', 'Coiffeuse', 'chambre', 'Coiffeuse', 'coiffeuse', {}, [0.95, 0.42, 1.35], { facade: CHENE }, DOS);
+m('bout-lit', 'Bout de lit', 'chambre', 'Banc', 'banc', { tissu: true }, [1.2, 0.42, 0.45], { tissu: T('#eee5d6', 'boucle') }, SUP);
+
+/* salle de bain */
+const vasque = (id, nom, o, dim, mat) => m(id, nom, 'bain', 'Meuble vasque', 'vasque', o, dim, { facade: CHENE, plan: { m: 'ceramique', c: '#ffffff' }, ...mat }, DOSSUP);
+vasque('vasque-60', 'Meuble vasque 60', { serviette: true }, [0.6, 0.46, 0.86]);
+vasque('vasque-80', 'Meuble vasque 80', { led: true }, [0.8, 0.46, 0.86]);
+vasque('vasque-double', 'Double vasque', { n: 2, led: true }, [1.2, 0.5, 0.86]);
+vasque('vasque-pierre', 'Double vasque en pierre', { n: 2, led: true, tiroirs: 1, hm: 0.4 }, [1.4, 0.52, 0.86], { plan: TRAV, facade: NOYER });
+vasque('vasque-posee', 'Vasque posée', { posee: true, tiroirs: 1, hm: 0.3 }, [0.9, 0.48, 0.9], { plan: CHENE, ceramique: { m: 'terre', c: '#ead8c3' } });
+vasque('vasque-posee-2', 'Deux vasques posées', { posee: true, n: 2, hm: 0.4 }, [1.4, 0.5, 0.9], { plan: CHENE });
+m('lave-mains', 'Lave-mains', 'bain', 'Meuble vasque', 'laveMains', {}, [0.45, 0.25, 0.84], { facade: CHENE }, DOS);
+m('wc-suspendu', 'WC suspendu', 'bain', 'WC', 'wc', { suspendu: true }, [0.9, 0.7, 1.12], {}, DOSSUP);
+m('wc-pose', 'WC à poser', 'bain', 'WC', 'wc', {}, [0.38, 0.66, 0.8], { robinet: INOX }, DOS);
+const douche = (id, nom, o, dim, mat) => m(id, nom, 'bain', 'Douche', 'douche', o, dim, mat, DOS);
+douche('douche-italienne', 'Douche à l\u2019italienne', {}, [1.4, 0.9, 2], { receveur: TRAV });
+douche('douche-verriere', 'Douche verrière', { verriere: true }, [1.2, 0.9, 2], { metal: NOIR, robinet: NOIR });
+douche('douche-cabine', 'Cabine d\u2019angle', { cabine: true }, [0.9, 0.9, 2], { metal: INOX, robinet: INOX });
+m('baignoire-ilot', 'Baignoire îlot', 'bain', 'Baignoire', 'baignoire', { ilot: true }, [1.65, 0.75, 0.58]);
+m('baignoire', 'Baignoire encastrée', 'bain', 'Baignoire', 'baignoire', {}, [1.7, 0.75, 0.56], { tablier: { m: 'zellige', c: '#f7f3ec' } }, DOS);
+m('seche-serviettes', 'Sèche-serviettes', 'bain', 'Accessoire', 'secheServiette', {}, [0.5, 0.1, 1.2], { metal: { m: 'metal', c: '#f3f3f0' } }, MUR(0.6));
+m('porte-serviette', 'Porte-serviette', 'bain', 'Accessoire', 'porteServiette', {}, [0.55, 0.09, 0.6], {}, MUR(0.75));
+m('derouleur', 'Dérouleur papier', 'bain', 'Accessoire', 'porteServiette', { rouleau: true }, [0.16, 0.09, 0.16], {}, MUR(0.62));
+m('miroir-led', 'Miroir rétroéclairé', 'bain', 'Miroir', 'miroir', { forme: 'rect', led: true }, [1.1, 0.04, 0.65], {}, MUR(1.1));
+m('miroir-led-rond', 'Miroir rond rétroéclairé', 'bain', 'Miroir', 'miroir', { led: true }, [0.75, 0.04, 0.75], {}, MUR(1.1));
+m('colonne-bain', 'Colonne de rangement', 'bain', 'Rangement', 'meuble', { cols: [c({ t: 'p', d: 1 }, { t: 'o', h: 0.7, n: 1 }, { t: 'p', d: 1 })], assise: 'suspendu', poi: 'aucune' }, [0.38, 0.32, 1.6], {}, MUR(0.3));
+m('niche-bain', 'Niche éclairée', 'bain', 'Rangement', 'etagereMurale', { n: 4, cube: true, led: true, garni: true }, [0.5, 0.2, 1.5], {}, MUR(0.4));
+
+/* bureau */
+const bureau = (id, nom, o, dim, mat) => m(id, nom, 'bureau', 'Bureau', 'bureau', o, dim, mat, DOSSUP);
+bureau('bureau-tiroirs', 'Bureau à tiroirs', { tiroirs: true }, [1.2, 0.6, 0.75], { facade: CHENE });
+bureau('bureau-treteaux', 'Bureau sur tréteaux', { style: 'treteau' }, [1.5, 0.7, 0.75], { structure: NOIR });
+bureau('bureau-caisson', 'Bureau avec caisson', { style: 'caisson' }, [1.4, 0.65, 0.75]);
+bureau('bureau-debout', 'Bureau assis-debout', { style: 'assisdebout' }, [1.4, 0.7, 0.74], { structure: { m: 'metal', c: '#f3f3f0' } });
+m('secretaire', 'Secrétaire', 'bureau', 'Bureau', 'secretaire', {}, [0.95, 0.55, 1.05], { facade: CHENE }, DOS);
+m('chaise-bureau', 'Fauteuil de bureau', 'bureau', 'Siège', 'chaise', { style: 'bureau', pivot: true, hAssise: 0.48 }, [0.62, 0.62, 1], { metal: NOIR, tissu: T('#8f7b68') });
+m('chaise-bureau-coque', 'Siège pivotant', 'bureau', 'Siège', 'chaise', { style: 'coque', pivot: true, hAssise: 0.48 }, [0.58, 0.56, 0.82], { tissu: T('#eee5d6', 'boucle') });
+m('caisson', 'Caisson à tiroirs', 'bureau', 'Rangement', 'meuble', { cols: [c('t', 't', 't')], assise: 'socle', hp: 0.05, face: 'facade' }, [0.42, 0.5, 0.58], {}, SUP);
+m('ecran', 'Écran et clavier', 'bureau', 'Informatique', 'ecran', {}, [0.62, 0.45, 0.5], { metal: INOX }, SUR);
+m('portable', 'Ordinateur portable', 'bureau', 'Informatique', 'ecran', { portable: true }, [0.33, 0.24, 0.23], { metal: INOX }, SUR);
+
+/* entrée */
+m('console-cannage', 'Console', 'entree', 'Console', 'meuble', { cols: [c('t'), c('t')], hp: 0.62, pied: 'bois', poi: 'bouton' }, [1, 0.32, 0.8], {}, DOSSUP);
+m('console-metal', 'Console fine', 'entree', 'Console', 'bureau', { style: 'droit' }, [1.1, 0.3, 0.8], { structure: NOIR }, DOSSUP);
+m('chaussures', 'Meuble à chaussures', 'entree', 'Chaussures', 'meuble', { cols: [c({ t: 't', poi: 'aucune' }, { t: 't', poi: 'aucune' }, { t: 't', poi: 'aucune' })], assise: 'suspendu', face: 'facade' }, [0.75, 0.2, 1.1], {}, MUR(0.12, SUP));
+m('banc-chaussures', 'Banc à chaussures', 'entree', 'Chaussures', 'banc', { coffre: true, ouvert: true }, [1, 0.38, 0.48], {}, DOSSUP);
+m('banc-coffre', 'Banc coffre', 'entree', 'Chaussures', 'banc', { coffre: true }, [1, 0.4, 0.48], { facade: CHENE }, DOSSUP);
+m('patere', 'Patères murales', 'entree', 'Vestiaire', 'patere', {}, [0.7, 0.1, 0.16], {}, MUR(1.6));
+m('vestiaire', 'Vestiaire garni', 'entree', 'Vestiaire', 'patere', { tablette: true, garni: true }, [0.9, 0.24, 0.26], {}, MUR(1.55));
+m('porte-manteau', 'Porte-manteau', 'entree', 'Vestiaire', 'porteManteau', {}, [0.5, 0.5, 1.75]);
+
+/* cellier */
+m('lave-linge', 'Lave-linge', 'cellier', 'Électroménager', 'laveLinge', {}, [0.6, 0.6, 0.85], { metal: INOX }, DOSSUP);
+m('lave-seche', 'Lave-linge et sèche-linge', 'cellier', 'Électroménager', 'laveLinge', { duo: true }, [0.6, 0.6, 0.85], { metal: INOX }, DOS);
+m('chauffe-eau', 'Chauffe-eau', 'cellier', 'Électroménager', 'chauffeEau', {}, [0.45, 0.45, 0.8], { metal: INOX }, MUR(1.15));
+m('evier-cellier', 'Évier de service', 'cellier', 'Évier', 'cuisineBas', { cols: [c({ t: 'p', d: 2 })], evier: 1 }, [0.8, 0.6, 0.9], { facade: BLANC, robinet: INOX }, DOSSUP);
+m('garde-manger', 'Étagères garde-manger', 'cellier', 'Étagère', 'garde', {}, [0.8, 0.32, 1.95], { fibre: ROTIN }, DOS);
+m('garde-manger-large', 'Grand garde-manger', 'cellier', 'Étagère', 'garde', {}, [1.3, 0.35, 1.95], { fibre: ROTIN }, DOS);
+m('aspirateur', 'Aspirateur mural', 'cellier', 'Accessoire', 'aspirateur', {}, [0.25, 0.2, 1.15], {}, MUR(0.25));
+
+/* rangements */
+m('biblio', 'Bibliothèque', 'rangement', 'Bibliothèque', 'bibliotheque', { garni: true }, [0.8, 0.3, 1.9], {}, DOS);
+m('biblio-large', 'Grande bibliothèque', 'rangement', 'Bibliothèque', 'bibliotheque', { garni: true, bas: true }, [1.6, 0.34, 1.95], { facade: CHENE }, DOS);
+m('biblio-vide', 'Bibliothèque vide', 'rangement', 'Bibliothèque', 'bibliotheque', {}, [0.8, 0.3, 1.9], {}, DOS);
+m('biblio-metal', 'Étagère bois et métal', 'rangement', 'Bibliothèque', 'bibliotheque', { style: 'metal', garni: true }, [0.9, 0.34, 1.75], { metal: NOIR }, DOS);
+m('biblio-echelle', 'Étagère échelle', 'rangement', 'Bibliothèque', 'bibliotheque', { style: 'echelle', garni: true }, [0.6, 0.42, 1.8], {}, DOS);
+m('cubes', 'Étagère à cases', 'rangement', 'Bibliothèque', 'bibliotheque', { cube: true, garni: true }, [1.14, 0.38, 1.14], {}, DOSSUP);
+m('etagere', 'Étagère murale', 'rangement', 'Étagère murale', 'etagereMurale', {}, [0.9, 0.22, 0.035], {}, MUR(1.45, SUP));
+m('etagere-garnie', 'Étagère murale garnie', 'rangement', 'Étagère murale', 'etagereMurale', { garni: true }, [1, 0.22, 0.035], {}, MUR(1.45));
+m('etagere-led', 'Étagères éclairées', 'rangement', 'Étagère murale', 'etagereMurale', { n: 2, led: true, garni: true }, [0.9, 0.22, 0.42], {}, MUR(1.2));
+m('etagere-equerres', 'Étagères sur équerres', 'rangement', 'Étagère murale', 'etagereMurale', { n: 3, equerres: true }, [0.9, 0.22, 0.75], {}, MUR(1));
+m('meuble-metal', 'Meuble d\u2019appoint', 'rangement', 'Petit meuble', 'meuble', { cols: [c('p')], hp: 0.1, piedStyle: 'droit', face: 'facade', bois: 'facade', dessus: 'facade' }, [0.5, 0.4, 0.75], { facade: L('#a94f2c') }, DOSSUP);
+m('panier-linge', 'Panier à linge', 'rangement', 'Panier', 'panier', { rond: true }, [0.42, 0.42, 0.52], { fibre: ROTIN });
+m('panier-plaid', 'Panier et plaid', 'rangement', 'Panier', 'panier', { rond: true, plaid: true }, [0.42, 0.42, 0.34], { fibre: { m: 'jute', c: '#d3b283' }, tissu: T(TERRA) });
+m('panier-carre', 'Panier rectangulaire', 'rangement', 'Panier', 'panier', {}, [0.34, 0.26, 0.2], { fibre: ROTIN }, SUR);
+
+/* luminaires */
+const susp = (id, nom, o, dim, mat) => m(id, nom, 'lumiere', 'Suspension', 'suspension', o, dim, mat, PLAF);
+susp('susp-cloche', 'Suspension cloche en rotin', { style: 'cloche', ha: 0.34 }, [0.42, 0.42, 0.6]);
+susp('susp-plateau', 'Suspension large tressée', { style: 'plateau', ha: 0.2 }, [0.6, 0.6, 0.45]);
+susp('susp-boule', 'Suspension boule papier', { style: 'boule' }, [0.45, 0.45, 0.6], { abat: { m: 'papier', c: '#f7f3ec' } });
+susp('susp-globe', 'Suspension globe en verre', { style: 'globe' }, [0.28, 0.28, 0.6]);
+susp('susp-dome', 'Suspension dôme métal', { style: 'dome', ha: 0.24 }, [0.36, 0.36, 0.55], { abat: { m: 'metal', c: '#26282a' } });
+susp('susp-tissu', 'Suspension tambour', { style: 'tambour', ha: 0.24 }, [0.42, 0.42, 0.5], { abat: T('#eee5d6') });
+susp('susp-terre', 'Suspension terre cuite', { style: 'dome', ha: 0.2 }, [0.26, 0.26, 0.55], { abat: { m: 'terre', c: '#b9653f' } });
+susp('susp-anneaux', 'Suspension anneaux', { style: 'anneaux' }, [0.7, 0.7, 0.6]);
+susp('susp-barre', 'Suspension barre', { barre: 3 }, [1, 0.26, 0.6], { metal: NOIR });
+susp('susp-branche', 'Suspension branche', { barre: 2, branche: true }, [0.7, 0.26, 0.5]);
+const plaf = (id, nom, o, dim, mat) => m(id, nom, 'lumiere', 'Plafonnier', 'plafonnier', o, dim, mat, PLAF);
+plaf('plaf-tissu', 'Plafonnier tissu', { style: 'tissu' }, [0.42, 0.42, 0.16], { abat: T('#eee5d6') });
+plaf('plaf-verre', 'Plafonnier verre', {}, [0.3, 0.3, 0.16]);
+plaf('plaf-rail', 'Rail de spots', { style: 'rail' }, [1.1, 0.12, 0.16], { metal: NOIR });
+plaf('spot', 'Spot encastré', { style: 'spot' }, [0.09, 0.09, 0.01], { metal: { m: 'metal', c: '#f3f3f0' } });
+const lampadaire = (id, nom, o, dim, mat) => m(id, nom, 'lumiere', 'Lampadaire', 'lampadaire', o, dim, mat);
+lampadaire('lamp-arc', 'Lampadaire arc', { style: 'arc' }, [1.35, 0.36, 1.85], { abat: { m: 'metal', c: '#c79a55' } });
+lampadaire('lamp-trepied', 'Lampadaire trépied', { style: 'trepied' }, [0.48, 0.48, 1.5], { abat: T('#eee5d6') });
+lampadaire('lamp-droit', 'Lampadaire droit', {}, [0.4, 0.4, 1.55], { structure: NOIR, abat: T('#eee5d6') });
+lampadaire('lamp-fibre', 'Lampe de sol tressée', { style: 'fibre' }, [0.36, 0.36, 0.65]);
+const lampe = (id, nom, o, dim, mat) => m(id, nom, 'lumiere', 'Lampe à poser', 'lampePoser', o, dim, mat, SUR);
+lampe('lampe-ceramique', 'Lampe céramique', {}, [0.28, 0.28, 0.44], { structure: { m: 'terre', c: '#ead8c3' }, abat: T('#eee5d6') });
+lampe('lampe-champignon', 'Lampe champignon', { style: 'champignon' }, [0.26, 0.26, 0.32], { structure: { m: 'ceramique', c: '#efe6d8' }, abat: { m: 'ceramique', c: '#efe6d8' } });
+lampe('lampe-boule', 'Lampe boule', { style: 'boule' }, [0.2, 0.2, 0.22]);
+lampe('lampe-bureau', 'Lampe de bureau', { style: 'bureau' }, [0.32, 0.18, 0.45], { metal: NOIR });
+const applique = (id, nom, o, dim, mat, z = 1.45) => m(id, nom, 'lumiere', 'Applique', 'applique', o, dim, mat, MUR(z));
+applique('applique-globe', 'Applique globe', { style: 'globe' }, [0.14, 0.18, 0.14]);
+applique('applique-fibre', 'Applique tressée', {}, [0.2, 0.22, 0.26]);
+applique('applique-demi', 'Applique vers le haut', { style: 'demi' }, [0.24, 0.13, 0.13], { abat: { m: 'terre', c: '#ead8c3' } });
+applique('applique-tube', 'Applique double faisceau', { style: 'tube' }, [0.08, 0.1, 0.18]);
+m('bandeau-led', 'Bandeau LED de plafond', 'lumiere', 'Bandeau LED', 'bandeau', {}, [2, 0.07, 0.7], {}, { pose: 'mur', adosse: true, auPlafond: true });
+
+/* tapis */
+const tapis = (id, nom, o, dim, mat) => m(id, nom, 'tapis', 'Tapis', 'tapis', o, dim, mat, { tapis: true });
+tapis('tapis-jute', 'Tapis en jute', { bord: true }, [2, 1.4, 0.012], { motif: { m: 'jute', c: '#b98f5c' } });
+tapis('tapis-jute-rond', 'Tapis rond en jute', { forme: 'rond', bord: true }, [1.6, 1.6, 0.012], { motif: { m: 'jute', c: '#b98f5c' } });
+tapis('tapis-berbere', 'Tapis berbère', { losange: true, franges: true }, [2.3, 1.6, 0.02], { tapis: T('#eee5d6', 'boucle'), motif: L('#5d3f2b') });
+tapis('tapis-uni', 'Tapis uni', {}, [2.3, 1.6, 0.018], { tapis: T('#dccbb2', 'boucle') });
+tapis('tapis-raye', 'Tapis rayé', { rayures: true, franges: true }, [2, 1.4, 0.01], { tapis: T('#eee5d6'), motif: L('#c8744a') });
+tapis('tapis-galet', 'Tapis organique', { forme: 'galet' }, [2.2, 1.6, 0.018], { tapis: T('#dba489', 'boucle') });
+tapis('tapis-couloir', 'Tapis de couloir', { bord: true }, [2.2, 0.7, 0.012], { motif: { m: 'jute', c: '#b98f5c' } });
+tapis('tapis-bain', 'Tapis de bain', {}, [0.8, 0.5, 0.018], { tapis: T('#eee5d6', 'boucle') });
+tapis('paillasson', 'Paillasson', {}, [0.7, 0.42, 0.015]);
+
+/* rideaux */
+const rideau = (id, nom, o, dim, mat, type = 'Rideaux') => m(id, nom, 'rideaux', type, o.store ? 'store' : 'rideau', o, dim, mat, MUR(0, { rideau: true, sol: !o.store }));
+rideau('rideaux-lin', 'Rideaux en lin', {}, [1.9, 0.09, 2.02], { tissu: T('#eee5d6') });
+rideau('rideaux-velours', 'Rideaux occultants', {}, [1.9, 0.09, 2.02], { tissu: T('#8f7b68', 'velours') });
+rideau('voilage', 'Voilage', { un: true }, [1.6, 0.08, 2.02], { tissu: { m: 'verre', c: '#ffffff' } });
+rideau('store-bateau', 'Store bateau', { store: true, style: 'bateau' }, [1.3, 0.05, 1.15], { tissu: T('#dccbb2') }, 'Store');
+rideau('store-enrouleur', 'Store enrouleur', { store: true }, [1.3, 0.05, 1.15], { tissu: T('#eee5d6'), metal: { m: 'metal', c: '#f3f3f0' } }, 'Store');
+rideau('store-bois', 'Store vénitien', { store: true, style: 'venitien' }, [1.3, 0.06, 1.15], {}, 'Store');
+
+/* plantes */
+const plante = (id, nom, type, o, dim, mat, extra) => m(id, nom, 'plante', type, 'plante', o, dim, mat, extra);
+plante('olivier', 'Olivier', 'Grande plante', { type: 'olivier' }, [0.75, 0.75, 1.75], { pot: { m: 'ceramique', c: '#f7f3ec' } });
+plante('monstera', 'Monstera', 'Grande plante', { type: 'monstera', panier: true }, [0.85, 0.85, 1.15], { fibre: ROTIN });
+plante('palmier', 'Palmier', 'Grande plante', { type: 'palmier', panier: true }, [1.05, 1.05, 1.6], { fibre: ROTIN });
+plante('sansevieria', 'Sansevieria', 'Grande plante', { type: 'sansevieria' }, [0.4, 0.4, 0.9]);
+plante('cactus', 'Cactus', 'Grande plante', { type: 'cactus' }, [0.42, 0.42, 1.05]);
+plante('petite-monstera', 'Petite plante verte', 'Petite plante', { type: 'monstera' }, [0.34, 0.34, 0.4], { pot: { m: 'ceramique', c: '#f7f3ec' } }, SUR);
+plante('petite-sansevieria', 'Petite sansevieria', 'Petite plante', { type: 'sansevieria' }, [0.2, 0.2, 0.36], {}, SUR);
+plante('petit-cactus', 'Petit cactus', 'Petite plante', { type: 'cactus' }, [0.14, 0.14, 0.24], {}, SUR);
+plante('retombante', 'Plante retombante', 'Petite plante', { type: 'retombante', hp: 0.13, chute: 0.5 }, [0.36, 0.3, 0.26], { pot: { m: 'ceramique', c: '#f7f3ec' } }, { pose: 'dessus', auBord: true });
+m('plante-suspendue', 'Plante suspendue', 'plante', 'Petite plante', 'planteSuspendue', {}, [0.4, 0.4, 1.1], { fibre: { m: 'jute', c: '#e7d9bf' } }, PLAF);
+const vase = (id, nom, o, dim, mat) => m(id, nom, 'plante', 'Bouquet', 'vase', o, dim, mat, SUR);
+vase('vase-eucalyptus', 'Vase d\u2019eucalyptus', { fleurs: 'eucalyptus' }, [0.34, 0.34, 0.52]);
+vase('vase-pampa', 'Herbes de la pampa', { fleurs: 'pampa', forme: 'boule' }, [0.36, 0.36, 0.7], { pot: { m: 'terre', c: '#ead8c3' } });
+m('pampa-sol', 'Grand vase de pampa', 'plante', 'Bouquet', 'vase', { fleurs: 'pampa', forme: 'amphore' }, [0.55, 0.55, 1.35], { pot: { m: 'terre', c: '#ead8c3' } });
+
+/* déco */
+const tab = (id, nom, o, dim, mat) => m(id, nom, 'deco', 'Tableau', 'tableau', o, dim, mat, MUR(1.2));
+tab('tab-arches', 'Affiche arches', { dessin: 'arches' }, [0.5, 0.025, 0.7]);
+tab('tab-feuille', 'Affiche feuille', { dessin: 'feuille' }, [0.5, 0.025, 0.7]);
+tab('tab-soleil', 'Affiche soleil', { dessin: 'soleil' }, [0.6, 0.025, 0.8]);
+tab('tab-formes', 'Affiche formes', { dessin: 'formes' }, [0.5, 0.025, 0.7]);
+tab('tab-lignes', 'Affiche lignes', { dessin: 'lignes' }, [0.4, 0.025, 0.5]);
+tab('tab-duo', 'Duo d\u2019affiches', { n: 2, dessins: ['feuille', 'formes'] }, [0.85, 0.025, 0.55]);
+tab('tab-trio', 'Trio d\u2019affiches', { n: 3, dessins: ['arches', 'feuille', 'soleil'] }, [1.4, 0.025, 0.6]);
+const mir = (id, nom, o, dim, mat, extra = MUR(1.05)) => m(id, nom, 'deco', 'Miroir', 'miroir', o, dim, mat, extra);
+mir('miroir-rond', 'Miroir rond', {}, [0.7, 0.03, 0.7]);
+mir('miroir-ovale', 'Miroir ovale', {}, [0.5, 0.03, 0.9]);
+mir('miroir-arche', 'Miroir arche', { forme: 'arche' }, [0.6, 0.03, 0.95], { cadre: LAITON });
+mir('miroir-pied', 'Grand miroir en pied', { forme: 'arche' }, [0.7, 0.04, 1.75], { cadre: LAITON }, MUR(0.02));
+mir('miroir-galet', 'Miroir organique', { forme: 'galet' }, [0.65, 0.03, 0.85], { cadre: LAITON });
+m('miroir-soleil', 'Miroir soleil', 'deco', 'Miroir', 'soleil', {}, [0.75, 0.03, 0.75], { cadre: ROTIN }, MUR(1.1));
+vase('vase-bouteille', 'Vase bouteille', {}, [0.15, 0.15, 0.32]);
+vase('vase-boule', 'Vase boule', { forme: 'boule' }, [0.2, 0.2, 0.2], { pot: { m: 'terre', c: '#ead8c3' } });
+LISTE.slice(-2).forEach((x) => { x.rayon = 'deco'; x.type = 'Vase'; });
+m('amphore', 'Grande amphore', 'deco', 'Vase', 'vase', { forme: 'amphore' }, [0.38, 0.38, 0.62], { pot: { m: 'terre', c: '#d99a78' } });
+m('bougies', 'Trio de bougies', 'deco', 'Objet', 'bougies', {}, [0.32, 0.12, 0.17], { pot: { m: 'terre', c: '#ead8c3' } }, SUR);
+m('livres', 'Rangée de livres', 'deco', 'Objet', 'livres', {}, [0.4, 0.16, 0.24], {}, SUR);
+m('livres-pile', 'Pile de livres', 'deco', 'Objet', 'livres', { pile: true }, [0.28, 0.2, 0.12], {}, SUR);
+m('plateau', 'Plateau garni', 'deco', 'Objet', 'plateau', {}, [0.4, 0.4, 0.16], {}, SUR);
+m('sculpture-arche', 'Sculpture arches', 'deco', 'Objet', 'objet', { style: 'arche' }, [0.24, 0.05, 0.22], { motif: { m: 'terre', c: '#ead8c3' } }, SUR);
+m('sculpture-anneau', 'Sculpture anneau', 'deco', 'Objet', 'objet', {}, [0.22, 0.09, 0.28], { pot: TRAV }, SUR);
+m('horloge', 'Horloge', 'deco', 'Objet', 'horloge', {}, [0.35, 0.04, 0.35], {}, MUR(1.45));
+m('coussin', 'Coussin', 'deco', 'Coussin', 'coussins', {}, [0.45, 0.25, 0.45], {}, SUR);
+m('coussins-duo', 'Duo de coussins', 'deco', 'Coussin', 'coussins', { n: 2 }, [0.8, 0.3, 0.45], { motif: T('#eee5d6', 'boucle') }, SUR);
+m('plaid', 'Plaid plié', 'deco', 'Coussin', 'plaid', {}, [0.5, 0.4, 0.08], { tissu: T(TERRA) }, SUR);
+
+export const CATALOGUE = LISTE;
+const INDEX = new Map(LISTE.map((x) => [x.id, x]));
+export const modele = (id) => INDEX.get(id);
+export const NOMS_RAYONS = Object.fromEntries(RAYONS);
+
+/** Couleur ou matière retenue pour une partie : choix du meuble, puis de la pièce, puis du modèle. */
+const DE_LA_PIECE = { facade: 'facade', plan: 'plan', robinet: 'robinet' };
+export function choixPartie(mod, partie, mat = {}, finitions = null) {
+  if (mat[partie]) return mat[partie];
+  const cle = DE_LA_PIECE[partie];
+  if (cle && finitions && finitions[cle] && (partie === 'robinet' || mod.cuisine)) return finitions[cle];
+  return mod.mat[partie] || DEFAUTS[partie] || DEFAUTS.bois;
+}
+
+/** Construit un meuble. Renvoie { groupe, lampes, parties }. */
+export function fabriquer(mod, dim, mat, finitions) {
+  const a = new Atelier();
+  const options = { ...mod.o };
+  if (mod.cuisine && finitions && finitions.styleFacade) options.facade = finitions.styleFacade;
+  FABRIQUE[mod.fn](a, { l: dim[0], p: dim[1], h: dim[2] }, options);
+  const parties = [...a.lots.keys()].filter((k) => Object.hasOwn(PARTIES, k));
+  const groupe = a.finir((lot) => (estSpecial(lot) ? special(lot) : matiere(choixPartie(mod, lot, mat, finitions))));
+  return { groupe, lampes: a.lampes, parties };
+}

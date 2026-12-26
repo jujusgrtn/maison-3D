@@ -33,7 +33,8 @@ export const DEMO = {
         o('d7', 'sejour', 'E', 2, 'portefenetre', 1.8, 2.15, 0),
         o('d8', 'sejour', 'S', 2, 'fenetre', 1.4, 1.25, 0.9)
       ],
-      objets: []
+      objets: [],
+      meubles: []
     },
     {
       id: 'etage',
@@ -56,7 +57,8 @@ export const DEMO = {
         o('e7', 'bain', 'E', 1, 'fenetre', 0.7, 0.8, 1.3),
         o('e8', 'palier', 'N', 3.8, 'fenetre', 1, 1.1, 1)
       ],
-      objets: []
+      objets: [],
+      meubles: []
     }
   ],
   escaliers: [{ id: 'esc', bas: 'escalier-bas', haut: 'escalier-haut', sens: 'S', virage: null, fin: null }]

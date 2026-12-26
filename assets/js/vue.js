@@ -3,7 +3,12 @@ import * as THREE from '../vendor/three/three.min.js';
 import { OrbitControls } from '../vendor/three/three.min.js';
 import { COTES, DEMI, dimensions, elevation, horizontal, ligne, net, resoudre } from './plan.js';
 import { construire, detruire, emprise } from './scene.js';
-import { choisir, etat, niveauActif, pieceActive } from './etat.js';
+import { choisir, etat, meubleActif, modifier, niveauActif, pieceActive } from './etat.js';
+import { creerReflets, purger } from './matieres.js';
+import { modele } from './catalogue.js';
+import { chaqueObjet, lampes, majMobilier, objetDe, situer } from './mobilier.js';
+import { altitude, amener, attacher, demi, position, suivre } from './placement.js';
+import { initVignettes } from './vignettes.js';
 
 const FOND = '#e6ebea';
 const CIEL = '#cfe2ec';
@@ -26,6 +31,15 @@ let demande = false;
 let poignees = {};
 let etiquettes = new Map();
 let surPoignee = () => {};
+let outils;
+let hemi;
+let soleil;
+let retour;
+let cadreMeuble;
+let glisse = null;
+let empreinte = '';
+const mobilier = [];
+const ampoules = [];
 
 const visite = { x: 0, y: 0, cap: 0, site: 0, piece: null, surSeuil: false, anim: null, manette: null, touches: new Set(), dernier: 0 };
 
@@ -43,6 +57,7 @@ function camera() {
 export function initVue(elements, actions) {
   hote = elements.hote;
   calque = elements.calque;
+  outils = elements.outils;
   surPoignee = actions.deplacer;
   renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -51,10 +66,11 @@ export function initVue(elements, actions) {
 
   scene = new THREE.Scene();
   scene.background = new THREE.Color(FOND);
-  scene.add(new THREE.HemisphereLight('#ffffff', '#d8d3c9', 2.6));
-  const soleil = new THREE.DirectionalLight('#fff4e2', 1.2);
+  hemi = new THREE.HemisphereLight('#ffffff', '#d8d3c9', 2.6);
+  scene.add(hemi);
+  soleil = new THREE.DirectionalLight('#fff4e2', 1.2);
   soleil.position.set(5, 9, 7);
-  const retour = new THREE.DirectionalLight('#e8f1ff', 0.2);
+  retour = new THREE.DirectionalLight('#e8f1ff', 0.2);
   retour.position.set(-7, 4, -3);
   scene.add(soleil, retour);
   terrain = new THREE.Mesh(new THREE.CircleGeometry(60, 40), new THREE.MeshLambertMaterial({ color: '#a8b59a' }));
@@ -86,6 +102,17 @@ export function initVue(elements, actions) {
   ctlPlan.addEventListener('change', dessiner);
   ctl3d.addEventListener('change', dessiner);
 
+  creerReflets();
+  initVignettes(renderer);
+  cadreMeuble = new THREE.Group();
+  const accent = new THREE.MeshBasicMaterial({ color: '#b94a26', depthTest: false, transparent: true });
+  for (let i = 0; i < 4; i += 1) {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), accent);
+    b.renderOrder = 9;
+    cadreMeuble.add(b);
+  }
+  cadreMeuble.visible = false;
+  scene.add(cadreMeuble);
   for (const cote of COTES) creerPoignee(cote);
   gestes();
   new ResizeObserver(taille).observe(hote);
@@ -111,17 +138,80 @@ function taille() {
   dessiner();
 }
 
-/** Reconstruit la maison après une modification. */
+/** Reconstruit ce qui a changé après une modification. */
 export function reconstruire() {
-  if (maison) {
-    scene.remove(maison.racine);
-    detruire(maison);
+  const selection = {
+    niveau: etat.vue === 'visite' ? -1 : etat.niveau,
+    piece: etat.meuble ? null : etat.piece,
+    ouverture: etat.onglet === 'plan' ? etat.ouverture : null,
+    voile: etat.onglet === 'plan'
+  };
+  const cle = JSON.stringify([etat.projet.axes, etat.projet.escaliers, etat.projet.niveaux.map((n) => ({ ...n, meubles: 0 })), selection]);
+  if (cle !== empreinte) {
+    empreinte = cle;
+    if (maison) {
+      scene.remove(maison.racine);
+      detruire(maison);
+    }
+    maison = construire(etat.projet, selection);
+    scene.add(maison.racine);
   }
-  maison = construire(etat.projet, etat);
-  scene.add(maison.racine);
+  while (mobilier.length < etat.projet.niveaux.length) {
+    const g = new THREE.Group();
+    mobilier.push(g);
+    scene.add(g);
+  }
+  majMobilier(etat.projet, mobilier);
+  const utilises = new Set();
+  scene.traverse((o) => { if (o.material) utilises.add(o.material); });
+  purger(utilises);
   majEtiquettes();
   visibilites();
+  eclairer();
   if (etat.vue === 'visite' && !permis(visite.x, visite.y)) entrer(visite.piece);
+  dessiner();
+}
+
+/** Éclairage de jour, ou ambiance du soir avec les lampes de la pièce visitée. */
+function eclairer() {
+  const nuit = etat.soir && etat.vue === 'visite';
+  hemi.intensity = nuit ? 0.62 : 2.6;
+  hemi.color.set(nuit ? '#ffdcb0' : '#ffffff');
+  soleil.intensity = nuit ? 0.12 : 1.2;
+  retour.intensity = nuit ? 0.1 : 0.2;
+  terrain.material.color.set(nuit ? '#39453c' : '#a8b59a');
+  if (etat.vue === 'visite') scene.background.set(nuit ? '#27313d' : CIEL);
+  let liste = [];
+  if (nuit) {
+    const piece = niveauActif().pieces.find((p) => p.id === visite.piece);
+    const r = piece ? net(etat.projet, piece) : null;
+    const dist = (l) => Math.hypot(l.x - visite.x, l.z - visite.y);
+    const dedans = (l) => r && l.x > r.x0 - 0.1 && l.x < r.x1 + 0.1 && l.z > r.y0 - 0.1 && l.z < r.y1 + 0.1;
+    liste = lampes(etat.niveau).sort((a, b) => (dedans(b) - dedans(a)) || dist(a) - dist(b)).slice(0, 6);
+    if (r && !liste.some(dedans)) {
+      liste.unshift({ x: (r.x0 + r.x1) / 2, y: elevation(etat.projet, etat.niveau) + niveauActif().hauteur - 0.25, z: (r.y0 + r.y1) / 2, force: 0.8 });
+      liste.length = Math.min(liste.length, 6);
+    }
+  }
+  if (nuit && !ampoules.length) {
+    for (let i = 0; i < 6; i += 1) {
+      const l = new THREE.PointLight('#ffc98a', 0, 7, 1.5);
+      ampoules.push(l);
+      scene.add(l);
+    }
+  }
+  // plus il y a de lampes, moins chacune éclaire : la pièce reste lisible
+  const dose = 3 / Math.max(0.8, liste.reduce((t, l) => t + l.force, 0)) ** 0.8;
+  ampoules.forEach((l, i) => {
+    l.visible = nuit;
+    const q = liste[i];
+    l.intensity = q ? dose * q.force : 0;
+    if (q) l.position.set(q.x, q.y, q.z);
+  });
+}
+export function basculerSoir() {
+  etat.soir = !etat.soir;
+  eclairer();
   dessiner();
 }
 
@@ -137,10 +227,12 @@ function visibilites() {
     g.enveloppe.visible = v === 'visite' || (v === '3d' && i < etat.niveau);
     for (const f of g.facades) for (const o of f.objets) o.visible = true;
   });
+  mobilier.forEach((g, i) => { g.visible = i === etat.niveau; });
+  chaqueObjet((o) => { o.racine.visible = true; });
   terrain.visible = v === 'visite';
   scene.background.set(v === 'visite' ? CIEL : FOND);
-  ctlPlan.enabled = v === 'dessus';
-  ctl3d.enabled = v === '3d';
+  ctlPlan.enabled = v === 'dessus' && !glisse;
+  ctl3d.enabled = v === '3d' && !glisse;
 }
 
 /** Recadre la vue sur la maison entière. */
@@ -176,7 +268,7 @@ export function cadrer() {
 }
 
 export function changerVue() {
-  visibilites();
+  reconstruire();
   if (etat.vue === 'visite') entrer(etat.piece || visite.piece);
   else cadrer();
   dessiner();
@@ -193,7 +285,15 @@ function rendre(temps) {
       const devant = ((f.horiz ? c.position.z : c.position.x) - f.c) * f.dehors > 0;
       for (const o of f.objets) o.visible = !devant;
     }
+    // un objet accroché à un mur effacé s'efface avec lui
+    chaqueObjet((o) => {
+      if (o.niveau !== etat.niveau || o.mod.pose !== 'mur') return;
+      const a = o.racine.rotation.y;
+      const q = o.racine.position;
+      o.racine.visible = (c.position.x - q.x) * Math.sin(a) + (c.position.z - q.z) * Math.cos(a) > 0;
+    });
   }
+  majCadre();
   renderer.render(scene, c);
   placerCalque();
 }
@@ -223,11 +323,12 @@ function majEtiquettes() {
 
 function placerCalque() {
   const enPlan = etat.vue === 'dessus';
+  const meublees = etat.onglet === 'plan' ? new Set() : new Set(niveauActif().meubles.map((m) => m.piece));
   const e = elevation(etat.projet, etat.niveau);
   for (const piece of niveauActif().pieces) {
     const d = etiquettes.get(piece.id);
     if (!d) continue;
-    if (etat.vue === 'visite' || piece.type === 'escalier') { d.hidden = true; continue; }
+    if (etat.vue === 'visite' || piece.type === 'escalier' || meublees.has(piece.id)) { d.hidden = true; continue; }
     const r = net(etat.projet, piece);
     const cx = (r.x0 + r.x1) / 2;
     const cy = (r.y0 + r.y1) / 2;
@@ -242,7 +343,8 @@ function placerCalque() {
     d.classList.toggle('petite', Math.min(larg, haut) < 74 || larg < 100);
     d.style.transform = `translate(${s.x.toFixed(1)}px, ${s.y.toFixed(1)}px) translate(-50%, -50%)${debout ? ' rotate(-90deg)' : ''}`;
   }
-  const piece = enPlan ? pieceActive() : null;
+  placerOutils();
+  const piece = enPlan && etat.onglet === 'plan' && !etat.meuble ? pieceActive() : null;
   for (const cote of COTES) {
     const b = poignees[cote];
     b.hidden = !piece;
@@ -252,6 +354,174 @@ function placerCalque() {
     const s = horizontal(cote) ? ecran(m, e, l.c) : ecran(l.c, e, m);
     b.style.transform = `translate(${s.x.toFixed(1)}px, ${s.y.toFixed(1)}px) translate(-50%, -50%)`;
   }
+}
+
+/* ---------- meuble sélectionné ---------- */
+function majCadre() {
+  const m = meubleActif();
+  cadreMeuble.visible = Boolean(m);
+  if (!m) return;
+  const o = objetDe(m.id);
+  if (!o) return;
+  cadreMeuble.position.copy(o.racine.position);
+  cadreMeuble.rotation.y = o.racine.rotation.y;
+  const [l, p, h] = m.dim;
+  const e = etat.vue === 'dessus' ? 0.03 : 0.014;
+  const y = etat.vue === 'dessus' ? h + 0.02 : 0.004;
+  const [a, b] = [l / 2 + 0.03, p / 2 + 0.03];
+  [[0, b, 2 * a + e, e], [0, -b, 2 * a + e, e], [a, 0, e, 2 * b], [-a, 0, e, 2 * b]].forEach(([x, z, w, d], i) => {
+    const c = cadreMeuble.children[i];
+    c.position.set(x, y, z);
+    c.scale.set(w, 0.004, d);
+  });
+}
+
+/** Centre du meuble choisi, à l'écran. */
+export function centreMeuble() {
+  const m = meubleActif();
+  const p = position(etat.projet, niveauActif(), m);
+  return ecran(p.x, elevation(etat.projet, etat.niveau) + altitude(etat.projet, niveauActif(), m), p.y);
+}
+
+function placerOutils() {
+  const m = meubleActif();
+  outils.hidden = !m || Boolean(glisse);
+  if (outils.hidden) return;
+  const n = niveauActif();
+  const p = position(etat.projet, n, m);
+  const d = demi(m);
+  const e = elevation(etat.projet, etat.niveau) + altitude(etat.projet, n, m);
+  let haut = Infinity;
+  let bas = -Infinity;
+  for (const x of [-d.x, d.x]) for (const y of [-d.y, d.y]) for (const h of [0, m.dim[2]]) {
+    const q = ecran(p.x + x, e + h, p.y + y);
+    haut = Math.min(haut, q.y);
+    bas = Math.max(bas, q.y);
+  }
+  const c = ecran(p.x, e, p.y);
+  if (!c.devant && etat.vue === 'visite') { outils.hidden = true; return; }
+  const L = outils.offsetWidth / 2 + 8;
+  const x = Math.min(Math.max(c.x, L), hote.clientWidth - L);
+  let y = haut - 40;
+  if (y < 40) y = bas + 40 < hote.clientHeight - 90 ? bas + 40 : 40;
+  outils.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`;
+}
+
+/** Redessine un meuble en cours de manipulation, sans rien reconstruire. */
+export function bouger(liens = []) {
+  const m = meubleActif();
+  const n = niveauActif();
+  situer(etat.projet, etat.niveau, m);
+  for (const l of liens) {
+    const q = n.meubles.find((v) => v.id === l.id);
+    if (q) situer(etat.projet, etat.niveau, q);
+  }
+  dessiner();
+}
+
+/** Point visé par le doigt : sur le sol, à la hauteur du meuble, ou sur un mur. */
+function pointVise(m, base) {
+  const { origin: o, direction: d } = rayon.ray;
+  if (etat.vue === 'dessus') return { x: o.x, y: o.z, h: null };
+  if (modele(m.modele).pose === 'mur') {
+    const piece = niveauActif().pieces.find((p) => p.id === m.piece);
+    let choix = null;
+    for (const cote of COTES) {
+      const l = ligne(etat.projet, piece, cote);
+      const s = cote === 'N' || cote === 'O' ? 1 : -1;
+      const c = l.c + s * DEMI;
+      const h = horizontal(cote);
+      const [dn, on] = h ? [d.z, o.z] : [d.x, o.x];
+      if (dn * s >= -0.0001) continue;
+      const t = (c - on) / dn;
+      const a = h ? o.x + d.x * t : o.z + d.z * t;
+      if (t < 0 || a < l.a0 || a > l.a1) continue;
+      if (!choix || t < choix.t) choix = { t, x: h ? a : c, y: h ? c : a, h: o.y + d.y * t - elevation(etat.projet, etat.niveau) };
+    }
+    return choix;
+  }
+  const t = (base - o.y) / d.y;
+  if (!(t > 0) || t > 60) return null;
+  return { x: o.x + d.x * t, y: o.z + d.z * t, h: null };
+}
+
+function meubleSous(ev) {
+  viser(ev);
+  const n = niveauActif();
+  if (etat.vue === 'dessus') {
+    const { x, z } = rayon.ray.origin;
+    let choix = null;
+    for (const m of n.meubles) {
+      const p = position(etat.projet, n, m);
+      const a = (m.rot * Math.PI) / 180;
+      const [dx, dy] = [x - p.x, z - p.y];
+      const u = Math.abs(dx * Math.cos(a) - dy * Math.sin(a));
+      const v = Math.abs(dx * Math.sin(a) + dy * Math.cos(a));
+      const [l, q] = [Math.max(m.dim[0] / 2, 0.13), Math.max(m.dim[1] / 2, 0.13)];
+      if (u > l || v > q) continue;
+      const mod = modele(m.modele);
+      const note = (mod.tapis ? 100 : 0) + (m.id === etat.meuble ? -50 : 0) + l * q;
+      if (!choix || note < choix.note) choix = { note, id: m.id };
+    }
+    return choix ? choix.id : null;
+  }
+  const h = rayon.intersectObjects([mobilier[etat.niveau], maison.racine], true).find((q) => {
+    for (let o = q.object; o; o = o.parent) if (!o.visible) return false;
+    return !q.object.material.transparent || q.object.userData.meuble === etat.meuble;
+  });
+  return h ? h.object.userData.meuble || null : null;
+}
+
+function debutGlisse(ev) {
+  const m = meubleActif();
+  if (!m || ev.target !== renderer.domElement || !ev.isPrimary) return;
+  // le meuble déjà choisi reste saisissable même derrière une cloison
+  const vise = meubleSous(ev) === m.id || (etat.vue === '3d' && rayon.intersectObject(objetDe(m.id).racine, true).length > 0);
+  if (!vise) return;
+  const n = niveauActif();
+  const p = position(etat.projet, n, m);
+  const z = altitude(etat.projet, n, m);
+  const base = elevation(etat.projet, etat.niveau) + z;
+  const v = pointVise(m, base);
+  if (!v) return;
+  glisse = {
+    doigt: ev.pointerId, base, avant: JSON.stringify(n.meubles), liens: attacher(etat.projet, n, m),
+    dx: p.x - v.x, dy: p.y - v.y, dz: v.h === null ? 0 : z - v.h, x: ev.clientX, y: ev.clientY, bouge: false
+  };
+  ctlPlan.enabled = false;
+  ctl3d.enabled = false;
+  renderer.domElement.setPointerCapture(ev.pointerId);
+}
+function suiteGlisse(ev) {
+  if (!glisse || ev.pointerId !== glisse.doigt) return;
+  if (!glisse.bouge && Math.hypot(ev.clientX - glisse.x, ev.clientY - glisse.y) < 6) return;
+  glisse.bouge = true;
+  viser(ev);
+  const m = meubleActif();
+  const n = niveauActif();
+  const v = pointVise(m, glisse.base);
+  if (!v) return;
+  const mod = modele(m.modele);
+  if (v.h !== null) {
+    amener(etat.projet, n, m, v.x, v.y);
+    if (!mod.auPlafond && !mod.sol) m.z = Math.max(0, Math.round((v.h + glisse.dz) * 50) / 50);
+  } else amener(etat.projet, n, m, v.x + glisse.dx, v.y + glisse.dy);
+  suivre(etat.projet, n, m, glisse.liens);
+  bouger(glisse.liens);
+}
+function finGlisse(ev) {
+  if (!glisse || ev.pointerId !== glisse.doigt) return;
+  const { bouge, avant } = glisse;
+  glisse = null;
+  visibilites();
+  if (bouge) {
+    // on remet l'état d'avant, puis on enregistre le résultat comme une seule étape
+    const n = niveauActif();
+    const apres = JSON.parse(JSON.stringify(n.meubles));
+    n.meubles = JSON.parse(avant);
+    modifier(() => { niveauActif().meubles = apres; });
+  }
+  dessiner();
 }
 
 /* ---------- poignées de murs ---------- */
@@ -300,7 +570,12 @@ function viser(ev) {
 }
 
 function toucher(ev) {
-  viser(ev);
+  const id = meubleSous(ev);
+  if (id) {
+    const m = niveauActif().meubles.find((q) => q.id === id);
+    choisir(m.piece, null, id);
+    return;
+  }
   if (etat.vue === 'dessus') {
     const { x, z } = rayon.ray.origin;
     const n = niveauActif();
@@ -310,7 +585,7 @@ function toucher(ev) {
       const [a, d] = t.horiz ? [x, z] : [z, x];
       return a > t.a0 - 0.05 && a < t.a1 + 0.05 && Math.abs(d - t.c) < 0.22;
     });
-    if (ouv) { choisir(etat.piece, ouv.id); return; }
+    if (ouv && etat.onglet === 'plan') { choisir(etat.piece, ouv.id); return; }
     const p = n.pieces.find((q) => {
       const r = net(etat.projet, q);
       return x > r.x0 - DEMI && x < r.x1 + DEMI && z > r.y0 - DEMI && z < r.y1 + DEMI;
@@ -325,6 +600,7 @@ function toucher(ev) {
     choisir(niveauActif().pieces.some((p) => p.id === id) ? id : null);
     return;
   }
+  if (etat.meuble) choisir(null);
   const h = touches[0];
   if (h && h.object.userData.sol && h.object.userData.niveau === etat.niveau && permis(h.point.x, h.point.z)) {
     visite.anim = { x0: visite.x, y0: visite.y, x1: h.point.x, y1: h.point.z, t0: performance.now(), duree: 650 };
@@ -336,7 +612,13 @@ function gestes() {
   const el = renderer.domElement;
   const doigts = new Map();
   let tape = null;
+  // le meuble choisi passe avant la caméra
+  hote.addEventListener('pointerdown', debutGlisse, true);
+  hote.addEventListener('pointermove', suiteGlisse, true);
+  hote.addEventListener('pointerup', finGlisse, true);
+  hote.addEventListener('pointercancel', finGlisse, true);
   el.addEventListener('pointerdown', (ev) => {
+    if (glisse) return;
     doigts.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
     tape = doigts.size === 1 ? { x: ev.clientX, y: ev.clientY, t: performance.now() } : null;
     if (etat.vue === 'visite') el.setPointerCapture(ev.pointerId);
@@ -426,9 +708,16 @@ export function entrer(id) {
       choix = { x: t.horiz ? a : recul, y: t.horiz ? recul : a, note: Infinity };
     }
   }
-  for (const x of [r.x0 + mx, r.x1 - mx]) {
-    for (const y of [r.y0 + my, r.y1 - my]) {
+  // on évite aussi de démarrer dans un meuble
+  const gros = n.meubles.filter((m) => m.piece === piece.id && ['sol', 'mur'].includes(modele(m.modele).pose) && !modele(m.modele).tapis && m.dim[2] > 0.3)
+    .map((m) => ({ p: position(etat.projet, n, m), d: demi(m), haut: altitude(etat.projet, n, m) + m.dim[2] }));
+  const lx = [r.x0 + mx, r.x1 - mx];
+  const ly = [r.y0 + my, r.y1 - my];
+  if (gros.length) { lx.push(cx, r.x0 + mx * 1.9, r.x1 - mx * 1.9); ly.push(cy, r.y0 + my * 1.9, r.y1 - my * 1.9); }
+  for (const x of lx) {
+    for (const y of ly) {
       let note = 0;
+      for (const o of gros) if (Math.abs(x - o.p.x) < o.d.x + 0.25 && Math.abs(y - o.p.y) < o.d.y + 0.25) note -= o.haut > 1.2 ? 9 : 2.5;
       for (const v of vues) note += Math.hypot(v[0] - x, v[1] - y);
       for (const v of battants) if (Math.hypot(v[0] - x, v[1] - y) < 0.95) note -= 1.5;
       if (!choix || note > choix.note + 0.01) choix = { x, y, note };
@@ -443,6 +732,7 @@ export function entrer(id) {
   visite.anim = null;
   visite.surSeuil = true;
   signalerPiece(piece.id);
+  if (etat.soir) eclairer();
   dessiner();
 }
 
@@ -454,6 +744,7 @@ export function pieceVisitee() { return visite.piece; }
 function signalerPiece(id) {
   if (id === visite.piece) return;
   visite.piece = id;
+  if (etat.soir) eclairer();
   surPiece(id);
 }
 
@@ -508,7 +799,10 @@ function avancer(temps) {
 
 /* ---------- image ---------- */
 export function capturer(largeurMax = 0) {
+  cadreMeuble.scale.setScalar(0);
   rendre(performance.now());
+  cadreMeuble.scale.setScalar(1);
+  dessiner();
   const src = renderer.domElement;
   const k = largeurMax ? Math.min(1, largeurMax / src.width) : 1;
   const c = document.createElement('canvas');

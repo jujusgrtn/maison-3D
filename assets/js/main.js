@@ -3,7 +3,8 @@ import { DEMO } from './demo.js';
 import { charger, ecouter, etat } from './etat.js';
 import { valider } from './schema.js';
 import { demanderPersistance, ecrireCourant, lireCourant } from './stockage.js';
-import { AIDES, dire, glisserMur, initUI } from './ui.js';
+import { dire } from './champs.js';
+import { AIDES, glisserMur, initUI } from './ui.js';
 import { dessiner, initVue } from './vue.js';
 
 function repli(message) {
@@ -15,7 +16,7 @@ function repli(message) {
 
 async function demarrer() {
   try {
-    initVue({ hote: document.getElementById('scene'), calque: document.getElementById('calque') }, { deplacer: glisserMur });
+    initVue({ hote: document.getElementById('scene'), calque: document.getElementById('calque'), outils: document.getElementById('outils-meuble') }, { deplacer: glisserMur });
   } catch {
     repli('L\u2019affichage 3D n\u2019est pas disponible dans ce navigateur.');
     return;

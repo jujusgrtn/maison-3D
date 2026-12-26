@@ -14,7 +14,11 @@ export const etat = {
   vue: 'dessus',
   piece: null,
   ouverture: null,
-  mode: 'cloison'
+  meuble: null,
+  mode: 'cloison',
+  soir: false,
+  onglet: 'plan',
+  fiche: false
 };
 
 const copie = (v) => JSON.parse(JSON.stringify(v));
@@ -27,6 +31,7 @@ export function charger(projet) {
   etat.niveau = 0;
   etat.piece = null;
   etat.ouverture = null;
+  etat.meuble = null;
   passe = [];
   futur = [];
   dernierGroupe = null;
@@ -59,6 +64,7 @@ function nettoyer() {
   const n = etat.projet.niveaux[etat.niveau];
   if (!n.pieces.some((p) => p.id === etat.piece)) etat.piece = null;
   if (!n.ouvertures.some((q) => q.id === etat.ouverture)) etat.ouverture = null;
+  if (!n.meubles.some((q) => q.id === etat.meuble)) etat.meuble = null;
 }
 
 export function annuler() {
@@ -80,11 +86,14 @@ export function retablir() {
 export const peutAnnuler = () => passe.length > 0;
 export const peutRetablir = () => futur.length > 0;
 
-export function choisir(piece, ouverture = null) {
+export function choisir(piece, ouverture = null, meuble = null) {
   etat.piece = piece;
   etat.ouverture = ouverture;
+  etat.meuble = meuble;
+  etat.fiche = Boolean(meuble);
   prevenir('selection');
 }
 export function niveauActif() { return etat.projet.niveaux[etat.niveau]; }
 export function pieceActive() { return niveauActif().pieces.find((p) => p.id === etat.piece) || null; }
 export function ouvertureActive() { return niveauActif().ouvertures.find((q) => q.id === etat.ouverture) || null; }
+export function meubleActif() { return niveauActif().meubles.find((q) => q.id === etat.meuble) || null; }
