@@ -1,12 +1,13 @@
 /* Onglet Finitions : murs, sols, plafond, plinthes, portes, interrupteurs, robinets, cuisine. */
-import { etat, modifier, niveauActif, prevenir } from './etat.js?v=14';
-import { COTES, FORMES_CHEMINEE, NOMS_COTES, net, resoudre } from './plan.js?v=14';
+import { etat, modifier, niveauActif, prevenir } from './etat.js?v=17';
+import { COTES, FORMES_CHEMINEE, NOMS_COTES, net, resoudre } from './plan.js?v=17';
 import {
-  AMBIANCES, FACADES, INTERRUPTEURS, PARTIES_CHEMINEE, PLINTHES, POIGNEES, POIGNEES_CUISINE, PORTES, finiCheminee, finiOuverture, finitions, revetementNeuf
-} from './finitions.js?v=14';
-import { choix, choixRevetement, couleurs, dire, el, nuancier, pas, section, segments } from './champs.js?v=14';
-import { NEUTRES } from './matieres.js?v=14';
-import { modele } from './catalogue.js?v=14';
+  AMBIANCES, FACADES, INTERRUPTEURS, PARTIES_CHEMINEE, PLINTHES, POIGNEES, POIGNEES_CUISINE, POIGNEES_PLACARD, PORTES, SYSTEMES, finiCheminee, finiOuverture, finitions, nbVantaux, revetementNeuf
+} from './finitions.js?v=17';
+import { choix, choixRevetement, couleurs, dire, el, nuancier, pas, section, segments } from './champs.js?v=17';
+import { NEUTRES } from './matieres.js?v=17';
+import { modele } from './catalogue.js?v=17';
+import { ouvrirPlacard, placardOuvert } from './vue.js?v=17';
 
 let murVise = 'tous';
 const copie = (v) => JSON.parse(JSON.stringify(v));
@@ -103,7 +104,8 @@ export function panneauFinitions(piece) {
     return [
       types[0] === 'garage' ? null : choix('Modèle de porte', Object.entries(PORTES), v.modele, (k) => appliquer(liste, 'modele', k)),
       nuancier('Finition de la porte', v.m, 'menuiserie', (m, g) => appliquer(liste, 'm', m, g)),
-      types.includes('placard') ? null : choix('Poignée', Object.entries(POIGNEES), v.poignee, (k) => appliquer(liste, 'poignee', k)),
+      choix('Poignée', Object.entries(types.includes('placard') ? POIGNEES_PLACARD : POIGNEES), v.poignee, (k) => appliquer(liste, 'poignee', k)),
+      ...(types.includes('placard') ? reglagesVantaux(liste[0]) : []),
       nuancier('Couleur de la poignée', v.pm, 'poignee', (m, g) => appliquer(liste, 'pm', m, g)),
       partout(types, v, quoi)
     ];
@@ -170,6 +172,18 @@ export function panneauFinitions(piece) {
   ];
 }
 
+/** Façon d'ouvrir un placard et nombre de portes. */
+function reglagesVantaux(o) {
+  const changer = (fn) => modifier((p) => { fn(p.niveaux[etat.niveau].ouvertures.find((x) => x.id === o.id)); });
+  const systeme = o.systeme || 'battant';
+  const choixN = systeme === 'pliant' ? [2, 4, 6] : (systeme === 'coulissant' ? [2, 3, 4] : [1, 2, 4]);
+  return [
+    segments('Ouverture des portes', Object.entries(SYSTEMES), systeme, (v) => changer((q) => { delete q.vantaux; if (v === 'battant') delete q.systeme; else q.systeme = v; })),
+    segments('Nombre de portes', choixN.map((v) => [v, `${v} porte${v > 1 ? 's' : ''}`]), nbVantaux(o, o.largeur), (v) => changer((q) => { q.vantaux = v; })),
+    etat.vue === 'visite' ? el('button', { type: 'button', class: 'bouton', 'data-cle': 'placard-ouvrir', onclick: () => ouvrirPlacard(o.id) }, placardOuvert(o.id) ? 'Fermer le placard' : 'Ouvrir le placard') : null
+  ];
+}
+
 /** Couleurs d'une seule porte ou fenêtre, avec la possibilité de les étendre à la maison. */
 export function reglagesOuverture(o) {
   if (['passage', 'arche'].includes(o.type)) return [];
@@ -184,7 +198,8 @@ export function reglagesOuverture(o) {
     el('h3', {}, 'Style et couleurs'),
     fenetre || o.type === 'garage' ? null : choix('Modèle de porte', Object.entries(PORTES), v.modele, (k) => regler('modele', k)),
     nuancier(fenetre ? 'Couleur du cadre' : 'Couleur de la porte', v.m, 'menuiserie', (m, g) => regler('m', m, g)),
-    fenetre || ['placard', 'garage'].includes(o.type) ? null : choix('Poignée', Object.entries(POIGNEES), v.poignee, (k) => regler('poignee', k)),
+    fenetre || o.type === 'garage' ? null : choix('Poignée', Object.entries(o.type === 'placard' ? POIGNEES_PLACARD : POIGNEES), v.poignee, (k) => regler('poignee', k)),
+    ...(o.type === 'placard' ? reglagesVantaux(o) : []),
     nuancier('Couleur de la poignée', v.pm, 'poignee', (m, g) => regler('pm', m, g)),
     el('button', { type: 'button', class: 'bouton', 'data-cle': 'ouv-partout', onclick: () => {
       const source = copie(finiOuverture(o));

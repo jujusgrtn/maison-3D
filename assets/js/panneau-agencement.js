@@ -1,11 +1,11 @@
 /* Proposer d'autres dispositions pour la pièce, avec les meubles déjà choisis. */
-import { choisir, etat, modifier, niveauActif, prevenir } from './etat.js?v=14';
-import { chercher, meublesPrincipaux } from './agencement.js?v=14';
-import { choixPartie, modele } from './catalogue.js?v=14';
-import { finitions } from './finitions.js?v=14';
-import { OUVERTURES, net, resoudre } from './plan.js?v=14';
-import { objetDe } from './mobilier.js?v=14';
-import { dire, el, section, titre } from './champs.js?v=14';
+import { choisir, etat, modifier, niveauActif, prevenir } from './etat.js?v=17';
+import { chercher, meublesPrincipaux } from './agencement.js?v=17';
+import { choixPartie, modele } from './catalogue.js?v=17';
+import { finitions } from './finitions.js?v=17';
+import { OUVERTURES, net, resoudre } from './plan.js?v=17';
+import { objetDe } from './mobilier.js?v=17';
+import { dire, el, section, titre } from './champs.js?v=17';
 
 const copie = (v) => JSON.parse(JSON.stringify(v));
 const EAU = new Set(['Évier', 'Meuble vasque', 'WC', 'Douche', 'Baignoire']);
@@ -128,7 +128,7 @@ function lancer(piece) {
 
 /** Bouton affiché au-dessus du catalogue. */
 export function boutonAgencement(piece) {
-  if (!piece || meublesPrincipaux(niveauActif(), piece).length < 2) return null;
+  if (!piece || piece.type === 'placard' || meublesPrincipaux(niveauActif(), piece).length < 2) return null;
   return el('div', { class: 'reorganiser' },
     el('button', { type: 'button', class: 'bouton plein', id: 'reorganiser', onclick: () => lancer(piece) }, 'Réorganiser cette pièce'),
     el('p', { class: 'note' }, 'Quand tes meubles sont choisis, l\u2019app te propose plusieurs dispositions.'));

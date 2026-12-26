@@ -1,7 +1,7 @@
 /* Champs réutilisés par les panneaux : pas à pas, choix, nuanciers. */
-import { finGroupe, prevenir } from './etat.js?v=14';
-import { MATIERES, NEUTRES, PALETTE_BOIS, REVETEMENTS, USAGES, apercuRevetement, bicolore, tailleCarreau } from './matieres.js?v=14';
-import { revetementNeuf } from './finitions.js?v=14';
+import { finGroupe, prevenir } from './etat.js?v=17';
+import { MATIERES, NEUTRES, PALETTE_BOIS, REVETEMENTS, USAGES, apercuRevetement, bicolore, tailleCarreau } from './matieres.js?v=17';
+import { revetementNeuf } from './finitions.js?v=17';
 
 export const $ = (id) => document.getElementById(id);
 export const fmt = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -95,6 +95,19 @@ export const titre = (texte, sous, retour) => el('div', { class: 'titre' },
   retour ? el('button', { type: 'button', class: 'bouton icone', 'aria-label': retour.nom, onclick: retour.fn }, fleche()) : null,
   el('div', {}, el('h2', {}, texte), sous ? el('p', { class: 'sous-titre' }, sous) : ''));
 
+/** Petite icône au trait, à partir de ses tracés. */
+export function icone(traces) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const s = document.createElementNS(ns, 'svg');
+  s.setAttribute('viewBox', '0 0 24 24');
+  s.setAttribute('aria-hidden', 'true');
+  for (const d of traces) {
+    const p = document.createElementNS(ns, 'path');
+    p.setAttribute('d', d);
+    s.append(p);
+  }
+  return s;
+}
 function fleche() {
   const ns = 'http://www.w3.org/2000/svg';
   const s = document.createElementNS(ns, 'svg');

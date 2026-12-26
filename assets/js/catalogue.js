@@ -1,7 +1,8 @@
 /* Catalogue : la liste des modèles, leurs dimensions et leurs matières de départ. */
-import { Atelier } from './atelier.js?v=14';
-import { FABRIQUE } from './meubles.js?v=14';
-import { estSpecial, matiere, special } from './matieres.js?v=14';
+import { Atelier } from './atelier.js?v=17';
+import { FABRIQUE } from './meubles.js?v=17';
+import { FABRIQUE_PLUS } from './meubles-plus.js?v=17';
+import { estSpecial, matiere, special } from './matieres.js?v=17';
 
 export const RAYONS = [
   ['salon', 'Salon'], ['cuisine', 'Cuisine'], ['repas', 'Salle à manger'], ['chambre', 'Chambres'], ['bain', 'Salle de bain'],
@@ -23,6 +24,7 @@ export const PARTIES = {
   pampa: ['Plumes', 'feuillage'], tronc: ['Tiges', 'bois'], literie: ['Draps et oreillers', 'tissu'], verre: ['Vitrage', 'vitre'], couvercle: ['Couvercles', 'bois'],
   livre1: ['Livres et objets, couleur 1', 'objet'], livre2: ['Livres et objets, couleur 2', 'objet'], livre3: ['Livres et objets, couleur 3', 'objet'],
   fruit1: ['Fruits, couleur 1', 'objet'], fruit2: ['Fruits, couleur 2', 'objet'], papier: ['Rouleau', 'objet'],
+  projcentre: ['Lumière : centre', 'lumiere'], projbord: ['Lumière : bord du cercle', 'lumiere'], projtour: ['Lumière : autour', 'lumiere'], cuir2: ['Coussinets', 'tissu'],
   inox: ['Détails inox', 'metal'], vitro: ['Verre du four ou de la plaque', 'electro'], noir: ['Détails sombres', 'menuiserie'], blanc: ['Détails clairs', 'menuiserie']
 };
 /** Petits détails : réglables, mais cités dans la liste seulement s'ils ont été changés. */
@@ -53,6 +55,7 @@ const DEFAUTS = {
   cannage: CANNAGE, livre1: L('#c8744a'), livre2: L('#e9dcc6'), livre3: L('#7d8a6a'), fond: L('#f7f3ec'), papier: BLANC, couvercle: CHENE,
   miroir: { m: 'miroir', c: '#dfe7e8' }, fruit1: L('#d98a3d'), fruit2: L('#b9bd5b'),
   voile: { m: 'verre', c: '#ffffff' }, vitro: { m: 'verrelaque', c: '#17191b' }, noir: L('#232526'), blanc: L('#fbfaf7'), inox: INOX, verre: { m: 'verre', c: '#e4f0f0' }, literie: T('#fbf8f2'), tronc: L('#7a5d44'),
+  projcentre: { m: 'lumiere', c: '#8f6bff' }, projbord: { m: 'lumiere', c: '#ff2f8e' }, projtour: { m: 'lumiere', c: '#ff7a2f' }, cuir2: { m: 'cuir', c: '#a5653a' },
   feuille: { m: 'feuillage', c: '#5f7d4a' }, feuilleclaire: { m: 'feuillage', c: '#8fa585' }, pampa: { m: 'feuillage', c: '#dcc6a0' }, lumiere: { m: 'lumiere', c: '#fff3d6' }
 };
 
@@ -111,7 +114,7 @@ bas('bas-ouvert', 'Bas ouvert', { cols: [c({ t: 'o', n: 1 })] }, 0.6);
 m('bas-angle', 'Bas d\u2019angle', 'cuisine', 'Meuble bas', 'cuisineAngle', {}, [0.95, 0.95, 0.9], {}, { ...DOSSUP, cuisine: true, coin: true });
 bas('evier-1', 'Évier 1 bac', { cols: [c({ t: 'p', d: 2 })], evier: 1 }, 0.8, { type: 'Évier' });
 bas('evier-2', 'Évier 2 bacs', { cols: [c({ t: 'p', d: 2 })], evier: 2 }, 1.2, { type: 'Évier' });
-bas('lave-vaisselle', 'Lave-vaisselle intégré', { cols: [c({ t: 'p', d: 1 })], lave: true }, 0.6, { type: 'Électroménager' });
+bas('lave-vaisselle', 'Lave-vaisselle intégré', { cols: [c({ t: 'p', d: 1, bascule: 'bas', dedans: 'lave' })], lave: true }, 0.6, { type: 'Électroménager' });
 bas('four-plaque', 'Four et plaque', { four: true, plaque: true }, 0.6, { type: 'Électroménager' });
 bas('plaque-tiroirs', 'Plaque sur tiroirs', { cols: [c({ t: 't', h: 0.6 }, 't', 't')], plaque: true }, 0.8, { type: 'Électroménager' });
 const haut = (id, nom, o, dim, z = 1.4) => m(id, nom, 'cuisine', 'Meuble haut', 'cuisineHaut', o, dim, {}, MUR(z, { cuisine: true }));
@@ -120,7 +123,7 @@ haut('haut-2portes', 'Haut 2 portes', { cols: [c({ t: 'p', d: 2 })] }, [0.8, 0.3
 haut('haut-vitre', 'Haut vitré', { cols: [c({ t: 'v', d: 2 })] }, [0.8, 0.36, 0.65]);
 haut('haut-ouvert', 'Haut ouvert', { ouvert: true }, [0.8, 0.3, 0.65]);
 m('colonne-four', 'Colonne four et micro-ondes', 'cuisine', 'Colonne', 'colonne', { four: true }, [0.6, 0.62, 2.05], {}, { ...DOS, cuisine: true });
-m('colonne-frigo', 'Réfrigérateur intégré', 'cuisine', 'Colonne', 'colonne', { cases: [{ t: 'p', h: 1.4, d: 1 }, { t: 'p', h: 0.7, d: 1 }] }, [0.6, 0.62, 2.05], {}, { ...DOS, cuisine: true });
+m('colonne-frigo', 'Réfrigérateur intégré', 'cuisine', 'Colonne', 'colonne', { cases: [{ t: 'p', h: 1.4, d: 1, dedans: 'frigo' }, { t: 'p', h: 0.7, d: 1, dedans: 'congel' }] }, [0.6, 0.62, 2.05], {}, { ...DOS, cuisine: true });
 m('colonne-range', 'Colonne garde-manger', 'cuisine', 'Colonne', 'colonne', {}, [0.6, 0.62, 2.05], {}, { ...DOS, cuisine: true });
 m('frigo', 'Réfrigérateur', 'cuisine', 'Électroménager', 'frigo', {}, [0.6, 0.66, 1.85], { metal: INOX, carrosserie: INOX }, DOS);
 m('frigo-us', 'Réfrigérateur américain', 'cuisine', 'Électroménager', 'frigo', { americain: true }, [0.91, 0.72, 1.78], { metal: INOX, carrosserie: INOX }, DOS);
@@ -376,7 +379,6 @@ m('coussins-duo', 'Duo de coussins', 'deco', 'Coussin', 'coussins', { n: 2 }, [0
 m('plaid', 'Plaid plié', 'deco', 'Coussin', 'plaid', {}, [0.5, 0.4, 0.08], { tissu: T(TERRA) }, SUR);
 
 /* nouveautés : pièces inspirées du tableau d'idées */
-const dejaLa = LISTE.length;
 const ECRU = T('#eee5d6', 'boucle');
 const TAUPE = L('#c9b9a3');
 const TERRE = { m: 'terre', c: '#cbb89c' };
@@ -451,9 +453,9 @@ const basNu = (id, nom, o, l) => m(id, nom, 'cuisine', 'Meuble bas', 'cuisineBas
 basNu('bas-porte-nu', 'Bas 1 porte, sans plan', { cols: [c({ t: 'p', d: 1 })] }, 0.6);
 basNu('bas-porte-nu-g', 'Bas 1 porte, sans plan, poignée à gauche', { cols: [c({ t: 'p', d: 1, g: true })] }, 0.6);
 basNu('sous-evier', 'Sous-évier 2 portes, sans plan', { cols: [c({ t: 'p', d: 2 })], evier: 1 }, 0.9);
-basNu('lave-vaisselle-nu', 'Lave-vaisselle intégré, sans plan', { cols: [c({ t: 'p', d: 1, centre: true })] }, 0.6);
+basNu('lave-vaisselle-nu', 'Lave-vaisselle intégré, sans plan', { cols: [c({ t: 'p', d: 1, centre: true, bascule: 'bas', dedans: 'lave' })] }, 0.6);
 const HAUTE = [0.6, 0.58, 2.332];
-m('colonne-frigo-haute', 'Réfrigérateur intégré, toute hauteur', 'cuisine', 'Colonne', 'colonne', { massif: true, cases: [{ t: 'p', h: 1.44, d: 1 }, { t: 'p', h: 0.792, d: 1 }] }, HAUTE, {}, { ...DOS, cuisine: true });
+m('colonne-frigo-haute', 'Réfrigérateur intégré, toute hauteur', 'cuisine', 'Colonne', 'colonne', { massif: true, cases: [{ t: 'p', h: 1.44, d: 1, dedans: 'frigo' }, { t: 'p', h: 0.792, d: 1, dedans: 'congel' }] }, HAUTE, {}, { ...DOS, cuisine: true });
 m('colonne-range-haute', 'Colonne de rangement, toute hauteur', 'cuisine', 'Colonne', 'colonne', { massif: true, cases: [{ t: 'p', h: 1.44, d: 1, g: true }, { t: 'p', h: 0.792, d: 1, g: true }] }, HAUTE, {}, { ...DOS, cuisine: true });
 m('colonne-fours-haute', 'Four et micro-ondes, toute hauteur', 'cuisine', 'Colonne', 'colonneFours', {}, HAUTE, {}, { ...DOS, cuisine: true });
 m('colonne-four-cache', 'Four et micro-ondes caché, toute hauteur', 'cuisine', 'Colonne', 'colonneFours', { cache: true }, HAUTE, {}, { ...DOS, cuisine: true });
@@ -472,6 +474,103 @@ m('peninsule-d', 'Péninsule, plaque et coin repas (mur à droite)', 'cuisine', 
 m('peninsule-nue-d', 'Péninsule sans plaque (mur à droite)', 'cuisine', 'Îlot', 'peninsule', { mur: 1 }, [2.76, 0.9, 0.93], {}, { ...SUP, cuisine: true });
 m('peninsule-nue-g', 'Péninsule sans plaque (mur à gauche)', 'cuisine', 'Îlot', 'peninsule', { mur: -1 }, [2.76, 0.9, 0.93], {}, { ...SUP, cuisine: true });
 m('peninsule-g', 'Péninsule, plaque et coin repas (mur à gauche)', 'cuisine', 'Îlot', 'peninsule', { mur: -1, plaque: true }, [2.76, 0.9, 0.93], {}, { ...SUP, cuisine: true });
+const dejaLa = LISTE.length; // tout ce qui suit apparaît dans « Nouveautés »
+const VERT = L('#7d8a6a');
+const AMBRE = { m: 'verre', c: '#c9a377' };
+const TEXT = { livre1: L('#c8744a'), livre2: L('#e9dcc6'), livre3: L('#7d8a6a'), coussin: T('#dccbb2') };
+
+/* salle de bain */
+const sdb = (id, nom, type, fn, o, dim, mat, extra) => m(id, nom, 'bain', type, fn, o, dim, mat, extra);
+sdb('vasque-cannelee', 'Meuble vasque cannelé et travertin', 'Meuble vasque', 'vasque', { posee: true, facade: 'cannele', tiroirs: 1, hm: 0.42, led: true }, [1, 0.48, 0.92], { facade: CHENE, plan: TRAV, ceramique: { m: 'pierre', c: '#e6d9c4' } }, DOS);
+sdb('vasque-taupe', 'Meuble vasque taupe, plan en pierre', 'Meuble vasque', 'vasque', { n: 1 }, [0.9, 0.48, 0.86], { facade: TAUPE, plan: TRAV }, DOS);
+sdb('vasque-colonne', 'Vasque sur pied en pierre', 'Meuble vasque', 'vasqueColonne', {}, [0.44, 0.44, 0.88], { ceramique: { m: 'pierre', c: '#e6d9c4' } }, DOS);
+sdb('armoire-toilette', 'Armoire de toilette à miroir', 'Miroir', 'armoireToilette', { led: true }, [0.85, 0.15, 0.7], {}, MUR(1.15));
+sdb('colonne-douche', 'Colonne de douche', 'Douche', 'colonneDouche', {}, [0.34, 0.42, 1.2], {}, MUR(0.92));
+sdb('colonne-douche-noire', 'Colonne de douche noire', 'Douche', 'colonneDouche', {}, [0.34, 0.42, 1.2], { robinet: NOIR }, MUR(0.92));
+sdb('paroi-cannelee', 'Paroi en verre cannelé', 'Douche', 'paroiCannelee', {}, [0.9, 0.03, 2], {}, {});
+sdb('niche-douche', 'Niche carrelée éclairée', 'Rangement', 'nicheDouche', { led: true }, [0.6, 0.12, 0.62], { plan: TRAV, verreabat: AMBRE, pot: TERRE }, MUR(1.05));
+sdb('etagere-douche', 'Étagère de douche garnie', 'Accessoire', 'etagereDouche', {}, [0.4, 0.13, 0.46], { verreabat: AMBRE, pot: TERRE }, MUR(1.1));
+sdb('miroir-bras', 'Miroir grossissant sur bras', 'Miroir', 'miroirBras', {}, [0.34, 0.2, 0.2], {}, MUR(1.35));
+sdb('echelle-serviettes', 'Échelle à serviettes', 'Accessoire', 'echelleServiettes', {}, [0.5, 0.36, 1.7], { coussin: T(TERRA), plaid: T('#dccbb2') }, DOS);
+sdb('peignoir', 'Peignoir sur patère', 'Accessoire', 'peignoir', {}, [0.5, 0.16, 1.15], { coussin: T('#eee5d6', 'boucle'), plaid: T('#dccbb2') }, MUR(0.6));
+sdb('tabouret-teck', 'Tabouret de bain en teck', 'Accessoire', 'tabouretLattes', {}, [0.42, 0.32, 0.42], { bois: B('#a5713f') }, SUP);
+sdb('serviettes-panier', 'Panier de serviettes roulées', 'Accessoire', 'serviettesRoulees', {}, [0.42, 0.3, 0.32], { fibre: ROTIN, coussin: T('#fbf8f2'), plaid: T('#dba489') }, SUR);
+sdb('flacons', 'Flacons sur plateau', 'Accessoire', 'flacons', {}, [0.28, 0.12, 0.2], { plateau: TRAV, verreabat: AMBRE, pot: TERRE }, SUR);
+sdb('gobelet', 'Gobelet et brosses à dents', 'Accessoire', 'gobelet', {}, [0.08, 0.08, 0.19], { pot: { m: 'pierre', c: '#e6d9c4' } }, SUR);
+sdb('pont-baignoire', 'Pont de baignoire', 'Accessoire', 'pontBaignoire', {}, [0.8, 0.17, 0.09], { coussin: T('#fbf8f2'), verreabat: AMBRE }, { ...SUR });
+tapis('tapis-bain', 'Tapis de bain', {}, [0.8, 0.5, 0.02], { tapis: { m: 'boucle', c: '#eee5d6' } });
+Object.assign(LISTE[LISTE.length - 1], { rayon: 'bain', type: 'Tapis' });
+
+/* bureau */
+const bur = (id, nom, type, fn, o, dim, mat, extra) => m(id, nom, 'bureau', type, fn, o, dim, mat, extra);
+bur('bureau-angle', 'Bureau d\u2019angle', 'Bureau', 'bureauAngle', {}, [1.7, 1.35, 0.75], { facade: L('#e3d9ca'), structure: CHENE }, DOSSUP);
+bur('bureau-double', 'Bureau pour deux', 'Bureau', 'bureauDouble', {}, [2.4, 0.68, 0.75], { facade: CHENE, structure: NOIR }, DOSSUP);
+bur('bureau-rabattable', 'Bureau mural rabattable', 'Bureau', 'bureauRabat', {}, [0.95, 0.24, 0.66], { facade: CHENE }, MUR(0.74));
+bur('caisson-roulettes', 'Caisson à roulettes et coussin', 'Rangement', 'caissonRoulettes', {}, [0.42, 0.48, 0.56], { facade: L('#e3d9ca') }, {});
+bur('double-ecran', 'Double écran et clavier', 'Informatique', 'doubleEcran', {}, [1.1, 0.5, 0.5], { metal: NOIR }, SUR);
+bur('imprimante', 'Imprimante', 'Informatique', 'imprimante', {}, [0.42, 0.36, 0.2], {}, SUR);
+bur('rehausse', 'Rehausse d\u2019écran à tiroir', 'Accessoire', 'rehausse', {}, [0.56, 0.26, 0.11], { facade: CHENE }, { ...SUR, support: true });
+bur('lampe-architecte', 'Lampe d\u2019architecte', 'Lampe', 'lampeArchitecte', {}, [0.5, 0.18, 0.56], { metal: LAITON, abat: LAITON }, SUR);
+bur('lampe-banquier', 'Lampe de banquier', 'Lampe', 'lampeBanquier', {}, [0.28, 0.17, 0.36], { abat: { m: 'ceramique', c: '#46564a' } }, SUR);
+bur('organiseur', 'Organiseur garni', 'Accessoire', 'organiseur', {}, [0.36, 0.17, 0.2], { pot: TERRE }, SUR);
+bur('range-revues', 'Range-revues', 'Accessoire', 'rangeRevues', {}, [0.3, 0.25, 0.31], {}, SUR);
+bur('casque', 'Casque sur support', 'Informatique', 'casque', {}, [0.2, 0.18, 0.27], {}, SUR);
+bur('corbeille', 'Corbeille à papier', 'Accessoire', 'corbeille', {}, [0.3, 0.3, 0.32], { fibre: ROTIN });
+bur('panneau-perfore', 'Panneau perforé garni', 'Mural', 'panneauPerfore', {}, [0.9, 0.16, 0.7], { assise: NOYER, pot: TERRE }, MUR(1.05));
+bur('tableau-liege', 'Tableau en liège', 'Mural', 'tableauLiege', {}, [0.8, 0.03, 0.55], { fibre: { m: 'jute', c: '#c89a68' } }, MUR(1.15));
+bur('planning-mural', 'Planning mural', 'Mural', 'tableauLiege', { blanc: true }, [0.9, 0.025, 0.65], {}, MUR(1.1));
+
+/* cellier */
+const cel = (id, nom, type, fn, o, dim, mat, extra) => m(id, nom, 'cellier', type, fn, o, dim, mat, extra);
+cel('colonne-linge', 'Colonne lave-linge habillée', 'Électroménager', 'colonneLinge', {}, [0.68, 0.64, 2.08], { facade: L('#e3d9ca'), plan: CHENE, metal: LAITON, fibre: ROTIN }, DOS);
+cel('cave-vin', 'Cave à vin', 'Électroménager', 'caveVin', {}, [0.6, 0.58, 0.86], { carrosserie: L('#232526'), metal: LAITON }, DOSSUP);
+cel('cave-vin-haute', 'Grande cave à vin', 'Électroménager', 'caveVin', {}, [0.6, 0.6, 1.75], { carrosserie: L('#232526'), metal: LAITON }, DOS);
+cel('congelateur', 'Congélateur coffre', 'Électroménager', 'congelateur', {}, [0.95, 0.6, 0.86], { metal: INOX }, DOSSUP);
+cel('armoire-menage', 'Armoire à balais', 'Armoire', 'armoireMenage', {}, [0.6, 0.45, 1.95], { facade: L('#e3d9ca') }, DOS);
+cel('armoire-menage-sauge', 'Grande armoire de ménage', 'Armoire', 'armoireMenage', { facade: 'cadre' }, [0.95, 0.48, 1.98], { facade: L('#b9bd9b') }, DOS);
+cel('casier-bouteilles', 'Casier à bouteilles', 'Étagère', 'casierBouteilles', {}, [0.65, 0.3, 0.9], { verreabat: AMBRE }, DOSSUP);
+cel('etagere-bocaux', 'Étagères à bocaux', 'Étagère', 'etagereBocaux', {}, [0.9, 0.16, 0.85], {}, MUR(1));
+cel('caisses-bois', 'Caisses en bois empilées', 'Rangement', 'caisses', {}, [0.52, 0.36, 0.84], { bois: CLAIR }, {});
+cel('chariot-paniers', 'Chariot à paniers', 'Linge', 'chariotPaniers', {}, [0.46, 0.36, 0.95], { fibre: ROTIN, metal: NOIR }, {});
+cel('etendoir', 'Étendoir garni', 'Linge', 'etendoir', {}, [1.1, 0.56, 0.98], { metal: { m: 'metal', c: '#f3f3f0' } }, {});
+cel('etendoir-mural', 'Étendoir mural', 'Linge', 'etendoir', { mural: true }, [0.85, 0.42, 0.62], {}, MUR(1.15));
+cel('table-repasser', 'Table à repasser', 'Linge', 'tableRepasser', {}, [1.3, 0.38, 0.88], { tissu: T('#dccbb2') }, {});
+cel('range-balais', 'Range-balais garni', 'Accessoire', 'rangeBalais', {}, [0.8, 0.14, 1.4], {}, MUR(0.1));
+cel('lessive', 'Plateau à lessive', 'Accessoire', 'lessive', {}, [0.5, 0.18, 0.28], { pot: { m: 'ceramique', c: '#ffffff' }, verreabat: AMBRE }, SUR);
+cel('bacs-tri', 'Bacs de tri', 'Rangement', 'bacsTri', {}, [0.96, 0.36, 0.6], {}, {});
+cel('escabeau', 'Escabeau en bois', 'Accessoire', 'escabeau', {}, [0.44, 0.5, 0.78], {}, {});
+
+/* intérieurs de placard : ils prennent la largeur du placard quand on les y ajoute */
+const plac = (id, nom, o, dim = [1.38, 0.55, 2.02], mat = {}) => m(id, nom, 'rangement', 'Intérieur de placard', 'amenagement', o, dim, { ...TEXT, facade: CHENE, fibre: ROTIN, ...mat }, { ...DOS, placard: true });
+plac('pl-penderie', 'Penderie et étagère haute', { cols: [{ z: [{ t: 'e', h: 0.36, g: 3 }, { t: 'p', h: 1.6 }] }] });
+plac('pl-mixte', 'Penderie et étagères', { cols: [{ w: 1.15, z: [{ t: 'e', h: 0.34, g: 3 }, { t: 'p', h: 1.6 }] }, { w: 0.85, z: [{ t: 'e', h: 1.94, n: 6 }] }] });
+plac('pl-tiroirs', 'Penderie, étagères et tiroirs', { cols: [{ w: 1.1, z: [{ t: 'e', h: 0.34, g: 3 }, { t: 'p', h: 1.02 }, { t: 't', h: 0.58, n: 2 }] }, { w: 0.9, z: [{ t: 'e', h: 1.2, n: 4 }, { t: 't', h: 0.74, n: 3 }] }] });
+plac('pl-double', 'Double penderie', { cols: [{ z: [{ t: 'p', h: 0.98 }, { t: 'p', h: 0.98 }] }, { z: [{ t: 'e', h: 0.34, g: 3 }, { t: 'p', h: 1.62 }] }] });
+plac('pl-chaussures', 'Penderie et chaussures', { cols: [{ w: 1.1, z: [{ t: 'e', h: 0.34, g: 3 }, { t: 'p', h: 1.6 }] }, { w: 0.9, z: [{ t: 'e', h: 0.9, n: 3 }, { t: 'c', h: 1.04, n: 4 }] }] });
+plac('pl-paniers', 'Étagères et paniers', { cols: [{ z: [{ t: 'e', h: 1.1, n: 3 }, { t: 'b', h: 0.84, n: 3 }] }, { z: [{ t: 'e', h: 1.94, n: 6, g: 2 }] }] });
+plac('pl-lingere', 'Lingère toute largeur', { cols: [{ z: [{ t: 'e', h: 1.94, n: 6 }] }, { z: [{ t: 'e', h: 1.94, n: 6, g: 1 }] }] });
+plac('pl-eclaire', 'Dressing éclairé en noyer', { led: true, cols: [{ w: 1, z: [{ t: 'e', h: 0.34, g: 3 }, { t: 'p', h: 1.6 }] }, { w: 0.8, z: [{ t: 'e', h: 0.9, n: 3 }, { t: 't', h: 1.04, n: 4 }] }] }, undefined, { bois: NOYER, facade: NOYER });
+plac('pl-vide-penderie', 'Penderie vide', { garni: false, cols: [{ z: [{ t: 'e', h: 0.36 }, { t: 'p', h: 1.6 }] }] });
+plac('pl-vide-mixte', 'Penderie et étagères, vides', { garni: false, cols: [{ w: 1.15, z: [{ t: 'e', h: 0.34 }, { t: 'p', h: 1.6 }] }, { w: 0.85, z: [{ t: 'e', h: 1.94, n: 6 }] }] });
+plac('pl-bloc-tiroirs', 'Bloc de tiroirs', { cols: [{ z: [{ t: 't', h: 0.8, n: 4 }] }] }, [0.5, 0.5, 0.84]);
+LISTE[LISTE.length - 1].placard = 'bloc';
+LISTE[LISTE.length - 1].support = true;
+plac('pl-bloc-etageres', 'Colonne d\u2019étagères', { cols: [{ z: [{ t: 'e', h: 1.94, n: 6 }] }] }, [0.45, 0.5, 2.02]);
+LISTE[LISTE.length - 1].placard = 'bloc';
+m('pl-tablette', 'Tablette de placard garnie', 'rangement', 'Intérieur de placard', 'tablettePlacard', { garni: true }, [1.38, 0.5, 0.022], TEXT, MUR(1.68, { placard: true }));
+m('pl-tablette-vide', 'Tablette de placard', 'rangement', 'Intérieur de placard', 'tablettePlacard', {}, [1.38, 0.5, 0.022], TEXT, MUR(1.68, { placard: true, support: true }));
+m('pl-boites', 'Boîtes de rangement', 'rangement', 'Intérieur de placard', 'boites', {}, [0.34, 0.36, 0.6], TEXT, SUR);
+m('pl-valises', 'Valises', 'rangement', 'Intérieur de placard', 'valises', {}, [0.66, 0.46, 0.7], { livre1: L('#ab947c'), livre3: VERT }, {});
+
+/* projecteurs d'ambiance */
+const proj = (id, nom, o, dim, mat = {}, extra = SUR) => m(id, nom, 'lumiere', 'Projecteur d\u2019ambiance', 'projecteur', o, dim, { structure: L('#1d1f20'), metal: INOX, ...mat }, { ...extra, projecteur: true });
+const lueurs = (x, y, z) => ({ projcentre: { m: 'lumiere', c: x }, projbord: { m: 'lumiere', c: y }, projtour: { m: 'lumiere', c: z } });
+proj('projecteur-trepied', 'Mini projecteur coucher de soleil', { style: 'trepied' }, [0.17, 0.17, 0.26]);
+proj('projecteur-soleil', 'Mini projecteur soleil doré', { style: 'trepied' }, [0.17, 0.17, 0.26], lueurs('#ffc42e', '#ff7a2f', '#ff3b30'));
+proj('projecteur-rond', 'Projecteur rond en laiton', { style: 'rond' }, [0.16, 0.12, 0.18], { structure: LAITON, metal: LAITON, ...lueurs('#ff7a2f', '#ff2f8e', '#8f6bff') });
+proj('projecteur-lagon', 'Projecteur aurore', { style: 'rond', motif: 'aurore' }, [0.16, 0.12, 0.18], { structure: L('#f7f3ec'), metal: INOX, ...lueurs('#22c7e8', '#8f6bff', '#3b4dff') });
+proj('projecteur-etoiles', 'Veilleuse ciel étoilé', { style: 'dome', motif: 'etoiles' }, [0.15, 0.15, 0.13], { structure: L('#f7f3ec'), ...lueurs('#3b4dff', '#8f6bff', '#ffffff') });
+proj('projecteur-pied', 'Lampadaire coucher de soleil', { style: 'pied' }, [0.26, 0.26, 1.3], lueurs('#ffc42e', '#ff7a2f', '#ff2f8e'), {});
 LISTE.slice(dejaLa).forEach((x) => { x.nouveau = true; });
 
 export const CATALOGUE = LISTE;
@@ -488,15 +587,20 @@ export function choixPartie(mod, partie, mat = {}, finitions = null) {
   return mod.mat[partie] || DEFAUTS[partie] || DEFAUTS.bois;
 }
 
-/** Construit un meuble. Renvoie { groupe, lampes, parties }. */
-export function fabriquer(mod, dim, mat, finitions) {
+/** Construit un meuble. Renvoie { groupe, lampes, parties, mobiles }.
+    « ouverture » donne le degré d'ouverture de chaque porte ou tiroir, de 0 à 1. */
+const GENRES = { Vaisselier: 'vaisselle', Buffet: 'vaisselle', Commode: 'linge', Chevet: 'divers', Armoire: 'linge' };
+export function fabriquer(mod, dim, mat, finitions, ouverture = null, halo = null) {
   const a = new Atelier();
+  if (ouverture) a.ouverture = ouverture;
   const options = { ...mod.o };
+  if (mod.fn === 'meuble') options.dedans = GENRES[mod.type] || (mod.rayon === 'bain' || mod.rayon === 'chambre' ? 'linge' : 'divers');
   if (mod.cuisine && finitions && finitions.styleFacade) options.facade = finitions.styleFacade;
   if (mod.cuisine && finitions && finitions.poigneeCuisine) options.poi = finitions.poigneeCuisine;
-  FABRIQUE[mod.fn](a, { l: dim[0], p: dim[1], h: dim[2] }, options);
+  if (halo) options.halo = halo;
+  (FABRIQUE[mod.fn] || FABRIQUE_PLUS[mod.fn])(a, { l: dim[0], p: dim[1], h: dim[2] }, options);
   const parties = Object.keys(PARTIES).filter((k) => a.lots.has(k)).sort((x, y) => DETAILS.has(x) - DETAILS.has(y));
   const groupe = a.finir((lot) => (estSpecial(lot) ? special(lot) : matiere(choixPartie(mod, lot, mat, finitions))));
   const teinte = mat.lumiere ? mat.lumiere.c : null;
-  return { groupe, lampes: a.lampes.map((l) => ({ ...l, c: teinte })), parties };
+  return { groupe, lampes: a.lampes.map((l) => ({ ...l, c: teinte })), parties, mobiles: a.mobiles, projections: a.projections.map((q) => ({ ...q, teintes: ['projcentre', 'projbord', 'projtour'].map((k) => choixPartie(mod, k, mat, finitions).c) })) };
 }

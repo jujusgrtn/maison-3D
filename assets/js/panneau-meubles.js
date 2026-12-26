@@ -1,18 +1,20 @@
 /* Onglet Meubles : catalogue, ajout, fiche d'un meuble et ses commandes. */
-import { choisir, etat, finGroupe, meubleActif, modifier, niveauActif, prevenir } from './etat.js?v=14';
-import { CATALOGUE, NOMS_RAYONS, PARTIES, RAYONS, choixPartie, fabriquer, modele } from './catalogue.js?v=14';
-import { MATIERES } from './matieres.js?v=14';
-import { finitions } from './finitions.js?v=14';
-import { ajuster, altitude, amener, attacher, bornesTaille, demi, pieceDe, placer, position, suivre } from './placement.js?v=14';
-import { vignette } from './vignettes.js?v=14';
-import { bouger, centreMeuble } from './vue.js?v=14';
-import { objetDe } from './mobilier.js?v=14';
-import { verrouiller } from './panneau-agencement.js?v=14';
-import { $, choix, dire, el, nuancier, pas, pendant, titre } from './champs.js?v=14';
+import { choisir, etat, finGroupe, meubleActif, modifier, niveauActif, prevenir } from './etat.js?v=17';
+import { CATALOGUE, NOMS_RAYONS, PARTIES, RAYONS, choixPartie, fabriquer, modele } from './catalogue.js?v=17';
+import { MATIERES } from './matieres.js?v=17';
+import { finitions } from './finitions.js?v=17';
+import { ajuster, ajusterPlacard, altitude, amener, attacher, bornesTaille, demi, pieceDe, placer, position, suivre } from './placement.js?v=17';
+import { vignette } from './vignettes.js?v=17';
+import { bouger, centreMeuble, ouvrir, regarderLumiere } from './vue.js?v=17';
+import { estOuvert, nbPortes, objetDe } from './mobilier.js?v=17';
+import { verrouiller } from './panneau-agencement.js?v=17';
+import { $, choix, dire, el, nuancier, pas, pendant, titre } from './champs.js?v=17';
 
 let outils = { pieceCourante: () => null, montrer: () => {} };
 const cm = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 });
 export const tailleCm = (d) => d.map((v) => cm.format(v * 100)).join(' × ');
+/** Nom donné par la personne, ou nom du modèle. */
+export const nomMeuble = (m) => m.nom || modele(m.modele).nom;
 const copie = (v) => JSON.parse(JSON.stringify(v));
 let compte = 0;
 function identifiant() {
@@ -100,14 +102,14 @@ function remplir() {
   }));
 }
 
-const RAYON_PIECE = { salon: 'salon', cuisine: 'cuisine', chambre: 'chambre', bain: 'bain', wc: 'bain', bureau: 'bureau', entree: 'entree', couloir: 'entree', cellier: 'cellier', garage: 'rangement' };
+const RAYON_PIECE = { salon: 'salon', cuisine: 'cuisine', chambre: 'chambre', bain: 'bain', wc: 'bain', bureau: 'bureau', entree: 'entree', couloir: 'entree', cellier: 'cellier', garage: 'rangement', placard: 'rangement' };
 let dernierePiece = null;
 export function panneauCatalogue(piece) {
   if (!noeud) construireCatalogue();
   if (piece && piece.id !== dernierePiece) {
     dernierePiece = piece.id;
     filtre.rayon = RAYON_PIECE[piece.type] || 'tout';
-    filtre.type = '';
+    filtre.type = piece.type === 'placard' ? 'Intérieur de placard' : '';
     remplir();
   } else if (!grille.childElementCount) remplir();
   return [noeud];
@@ -120,8 +122,18 @@ function ajouter(mod) {
   const n = niveauActif();
   const m = { id: identifiant(), modele: mod.id, piece: piece.id, x: 0, y: 0, rot: 0, dim: [...mod.dim], mat: {} };
   m.dim[2] = Math.min(m.dim[2], n.hauteur - 0.02);
+  const reduit = piece.type === 'placard';
+  let remplace = false;
   modifier((p) => {
     const v = p.niveaux[etat.niveau];
+    if (reduit) {
+      ajusterPlacard(p, v, m);
+      // un aménagement complet prend la place du précédent
+      const plein = (x) => x.placard === true && x.pose === 'sol';
+      const avant = v.meubles.length;
+      if (plein(mod)) v.meubles = v.meubles.filter((q) => q.piece !== piece.id || q.fixe || !plein(modele(q.modele)));
+      remplace = v.meubles.length < avant;
+    }
     v.meubles.push(m);
     placer(p, v, m);
     if (mod.cuisine) ajuster(p, v, m);
@@ -129,7 +141,9 @@ function ajouter(mod) {
   choisir(piece.id, null, m.id);
   etat.fiche = false;
   prevenir('selection');
-  dire(`${mod.nom} : ajouté dans ${piece.nom}. Glisse-le pour le déplacer.`);
+  if (remplace) dire(`${mod.nom} : remplace l\u2019aménagement précédent de ${piece.nom}.`);
+  else if (mod.projecteur) dire(`${mod.nom} : ajouté dans ${piece.nom}. Sa lumière se voit en visite, avec le bouton lune.`, 6000);
+  else dire(`${mod.nom} : ajouté dans ${piece.nom}. Glisse-le pour le déplacer.`);
 }
 
 /** Vrai, avec un message, si le meuble choisi est verrouillé. */
@@ -187,6 +201,7 @@ function dupliquer() {
     const n = p.niveaux[etat.niveau];
     const c = { ...copie(m), id };
     delete c.fixe;
+    delete c.masque;
     n.meubles.push(c);
     const q = position(p, n, m);
     const a = (m.rot * Math.PI) / 180;
@@ -246,13 +261,17 @@ export function panneauMeuble(m) {
   const freres = CATALOGUE.filter((x) => x.type === mod.type && x.pose === mod.pose);
   const z = altitude(etat.projet, n, m);
   return [
-    titre(mod.nom, `Dans ${piece.nom}`, { nom: 'Retour', fn: () => choisir(m.piece) }),
+    titre(nomMeuble(m), `Dans ${piece.nom}`, { nom: 'Retour', fn: () => {
+      // depuis les calques, on revient à la liste sans perdre la sélection
+      if (etat.onglet === 'calques') { etat.fiche = false; prevenir('panneau'); } else choisir(m.piece);
+    } }),
     el('button', { type: 'button', class: 'bouton verrou', 'data-cle': 'verrou', 'aria-pressed': String(Boolean(m.fixe)), onclick: basculerVerrou }, m.fixe ? 'Déverrouiller' : 'Verrouiller à cette place'),
+    etat.vue === 'visite' && nbPortes(m.id) ? el('button', { type: 'button', class: 'bouton', 'data-cle': 'ouvrir', onclick: () => ouvrir(m.id) }, estOuvert(m.id) ? 'Fermer' : 'Ouvrir') : null,
     m.fixe ? el('p', { class: 'note' }, 'Sa place et sa taille sont bloquées. Les couleurs restent modifiables.') : null,
     freres.length > 1 && !m.fixe ? choix('Modèle', freres.map((x) => [x.id, x.nom]), mod.id, (k) => changer((q) => {
       const x = modele(k);
       q.modele = k;
-      q.dim = [...x.dim];
+      if (!(x.placard === true && mod.placard === true)) q.dim = [...x.dim];
       q.dim[2] = Math.min(q.dim[2], n.hauteur - 0.02);
       q.mat = {};
     })) : null,
@@ -265,6 +284,8 @@ export function panneauMeuble(m) {
       surChange: (v) => changer((q) => { q.z = v / 100; }, 'alt')
     }) : null,
     mod.pose === 'mur' || m.fixe ? null : rotation(m),
+    ...(mod.projecteur ? reglagesProjecteur(m, changer) : []),
+    champNom(m, mod, changer),
     el('h3', {}, 'Couleurs et matières'),
     ...parties.map((k) => nuancier(PARTIES[k][0], choixPartie(mod, k, m.mat, f), PARTIES[k][1], (v, g) => changer((q) => { q.mat[k] = v; }, g))),
     Object.keys(m.mat).length ? el('button', { type: 'button', class: 'bouton', onclick: () => changer((q) => { q.mat = {}; }) }, 'Revenir aux couleurs de départ') : null,
@@ -272,6 +293,34 @@ export function panneauMeuble(m) {
       el('button', { type: 'button', class: 'bouton', onclick: dupliquer }, 'Dupliquer'),
       el('button', { type: 'button', class: 'bouton danger', disabled: Boolean(m.fixe), onclick: supprimer }, 'Supprimer'))
   ];
+}
+/** Lumière d'un projecteur : ambiances prêtes, taille, inclinaison et force. */
+const LUEURS = [
+  ['Coucher de soleil', '#8f6bff', '#ff2f8e', '#ff7a2f'], ['Soleil doré', '#ffc42e', '#ff7a2f', '#ff3b30'], ['Aube rose', '#f3b6d0', '#ff2f8e', '#8f6bff'],
+  ['Braise', '#ff7a2f', '#ff3b30', '#ff2f8e'], ['Lagon', '#22c7e8', '#3b4dff', '#8f6bff'], ['Nuit bleue', '#3b4dff', '#8f6bff', '#ff2f8e']
+];
+function reglagesProjecteur(m, changer) {
+  const h = { a: 24, i: 8, f: 1, ...(m.halo || {}) };
+  const regler = (k, v) => changer((q) => { q.halo = { a: 24, i: 8, f: 1, ...(q.halo || {}), [k]: v }; }, `halo-${k}`);
+  return [
+    el('h3', {}, 'Lumière projetée'),
+    el('p', { class: 'note' }, etat.vue === 'visite' ? 'Tourne le projecteur vers le mur que tu veux éclairer.' : 'Elle se voit en visite, le soir. Tourne le projecteur vers le mur que tu veux éclairer.'),
+    etat.vue === 'visite' ? el('button', { type: 'button', class: 'bouton plein', 'data-cle': 'halo-soir', onclick: () => { $('soir').click(); if (etat.soir) regarderLumiere(m.id); } }, etat.soir ? 'Revenir au jour' : 'Voir le soir') : null,
+    el('div', { class: 'lueurs', role: 'group', 'aria-label': 'Ambiances lumineuses' }, ...LUEURS.map(([nom, c, b, t]) => {
+      const i = el('i', { 'aria-hidden': 'true' });
+      i.style.background = `radial-gradient(circle, ${c} 48%, ${b} 60%, ${t} 78%, #1d1f20 100%)`;
+      return el('button', { type: 'button', 'data-cle': `lueur-${nom}`, onclick: () => changer((q) => { Object.assign(q.mat, { projcentre: { m: 'lumiere', c }, projbord: { m: 'lumiere', c: b }, projtour: { m: 'lumiere', c: t } }); }) }, i, nom);
+    })),
+    pas({ libelle: 'Taille du cercle', cle: 'halo-a', unite: '°', valeur: h.a, min: 8, max: 50, increment: 2, surChange: (v) => regler('a', v) }),
+    pas({ libelle: 'Inclinaison', cle: 'halo-i', unite: '°', valeur: h.i, min: -40, max: 80, increment: 4, surChange: (v) => regler('i', v) }),
+    pas({ libelle: 'Intensité', cle: 'halo-f', unite: '%', valeur: Math.round(h.f * 100), min: 10, max: 200, increment: 10, surChange: (v) => regler('f', v / 100) })
+  ];
+}
+function champNom(m, mod, changer) {
+  const c = el('input', { type: 'text', id: 'nom-meuble', maxlength: 60, autocomplete: 'off', placeholder: mod.nom, 'data-cle': 'nom-meuble' });
+  c.value = m.nom || '';
+  c.addEventListener('change', () => { const v = c.value.trim(); changer((q) => { if (v) q.nom = v; else delete q.nom; }); });
+  return el('div', { class: 'champ' }, el('label', { for: 'nom-meuble' }, 'Nom dans les calques'), c);
 }
 function rotation(m) {
   const r = el('input', { type: 'range', id: 'rotation', min: 0, max: 345, step: 15, 'data-cle': 'rotation' });
@@ -286,8 +335,9 @@ export function initMeubles(o) {
   outils = o;
   $('m-dupliquer').addEventListener('click', dupliquer);
   $('m-verrou').addEventListener('click', basculerVerrou);
+  $('m-ouvrir').addEventListener('click', () => ouvrir(etat.meuble));
   $('m-supprimer').addEventListener('click', supprimer);
-  $('m-regler').addEventListener('click', () => { etat.fiche = true; outils.montrer(); prevenir('selection'); });
+  $('m-regler').addEventListener('click', () => { etat.fiche = 'reglages'; outils.montrer(); prevenir('selection'); });
 
   // un appui tourne d'un quart de tour, un glissement tourne librement
   const b = $('m-tourner');

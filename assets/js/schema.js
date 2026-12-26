@@ -1,9 +1,9 @@
 /* Contrôle des fichiers importés. Rien n'est repris tel quel : chaque champ
    attendu est vérifié puis recopié, le reste est ignoré. */
-import { COTES, FORMES_CHEMINEE, OUVERTURES, coherent } from './plan.js?v=14';
-import { MATIERES, REVETEMENTS } from './matieres.js?v=14';
-import { PARTIES, modele } from './catalogue.js?v=14';
-import { COULISSES, PARTIES_CHEMINEE, FACADES, INTERRUPTEURS, PLINTHES, POIGNEES, POIGNEES_CUISINE, PORTES } from './finitions.js?v=14';
+import { COTES, FORMES_CHEMINEE, OUVERTURES, coherent } from './plan.js?v=17';
+import { MATIERES, REVETEMENTS } from './matieres.js?v=17';
+import { PARTIES, modele } from './catalogue.js?v=17';
+import { COULISSES, PARTIES_CHEMINEE, FACADES, INTERRUPTEURS, PLINTHES, POIGNEES, POIGNEES_CUISINE, POIGNEES_PLACARD, PORTES, SYSTEMES } from './finitions.js?v=17';
 
 const FORMAT = 'amenagement-maison';
 
@@ -65,7 +65,7 @@ function lireFini(v) {
   if (!v || typeof v !== 'object') return null;
   const f = {};
   if (parmi(PORTES, v.modele)) f.modele = v.modele;
-  if (parmi(POIGNEES, v.poignee)) f.poignee = v.poignee;
+  if (parmi(POIGNEES, v.poignee) || parmi(POIGNEES_PLACARD, v.poignee)) f.poignee = v.poignee;
   if (choixMatiere(v.m)) f.m = choixMatiere(v.m);
   if (choixMatiere(v.pm)) f.pm = choixMatiere(v.pm);
   return Object.keys(f).length ? f : null;
@@ -140,6 +140,8 @@ export function valider(brut) {
         const vitree = o.type === 'fenetre' || o.type === 'portefenetre';
         return {
           ...(fini ? { fini } : {}),
+          ...(o.type === 'placard' && parmi(SYSTEMES, o.systeme) && o.systeme !== 'battant' ? { systeme: o.systeme } : {}),
+          ...(o.type === 'placard' && Number.isInteger(o.vantaux) && o.vantaux >= 1 && o.vantaux <= 6 ? { vantaux: o.vantaux } : {}),
           ...(vitree && parmi(COULISSES, o.coulisse) && o.coulisse !== 'battant' ? { coulisse: o.coulisse, ...(o.ouvert === true ? { ouvert: true } : {}) } : {}),
           id: unique(o.id, 'une ouverture'),
           type: o.type,
@@ -184,6 +186,12 @@ export function valider(brut) {
         if (typeof m.z === 'number' && Number.isFinite(m.z)) q.z = Math.min(6, Math.max(0, m.z));
         if (m.libre === true) q.libre = true;
         if (m.fixe === true) q.fixe = true;
+        if (m.masque === true) q.masque = true;
+        if (m.halo && typeof m.halo === 'object') {
+          const borne = (v, min, max, d) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : d);
+          q.halo = { a: borne(m.halo.a, 8, 50, 24), i: borne(m.halo.i, -40, 80, 8), f: borne(m.halo.f, 0.1, 2, 1) };
+        }
+        if (typeof m.nom === 'string' && m.nom.trim()) q.nom = texte(m.nom, '');
         return q;
       })
     };

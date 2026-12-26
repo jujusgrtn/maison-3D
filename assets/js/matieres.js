@@ -44,7 +44,7 @@ export const MATIERES = {
   verrelaque: { nom: 'Verre laqué', palette: [['#17191b', 'Noir'], ['#f3f3f0', 'Blanc'], ['#8a8f90', 'Gris'], ['#4a3b31', 'Brun']], brillant: 0.12 },
   papier: { nom: 'Papier', palette: NEUTRES },
   feuillage: { nom: 'Feuillage', palette: [['#5f7d4a', 'Vert'], ['#8fa585', 'Vert clair'], ['#46603c', 'Vert foncé'], ['#a7b77a', 'Vert tendre'], ['#6f8f8a', 'Bleuté'], ['#dcc6a0', 'Séché'], ['#b9804f', 'Automne'], ['#8a4b52', 'Pourpre'], ['#d9a0a4', 'Rose'], ['#f1ece0', 'Blanc']], double: true },
-  lumiere: { nom: 'Lumière', palette: [['#fff3d6', 'Blanc chaud'], ['#ffffff', 'Blanc neutre'], ['#dcecff', 'Blanc froid'], ['#ffd08a', 'Ambre'], ['#ffb48a', 'Corail'], ['#f3b6d0', 'Rose'], ['#b9c8ff', 'Bleu'], ['#bfe8c6', 'Vert']], allume: true }
+  lumiere: { nom: 'Lumière', palette: [['#fff3d6', 'Blanc chaud'], ['#ffffff', 'Blanc neutre'], ['#dcecff', 'Blanc froid'], ['#ffd08a', 'Ambre'], ['#ffb48a', 'Corail'], ['#f3b6d0', 'Rose'], ['#b9c8ff', 'Bleu'], ['#bfe8c6', 'Vert'], ['#8f6bff', 'Violet'], ['#3b4dff', 'Bleu nuit'], ['#22c7e8', 'Turquoise'], ['#ff2f8e', 'Magenta'], ['#ff3b30', 'Rouge'], ['#ff7a2f', 'Orange'], ['#ffc42e', 'Jaune']], allume: true }
 };
 /** Choix proposés selon l'usage d'une partie du meuble. */
 export const USAGES = {
@@ -960,6 +960,20 @@ const SPECIAUX = {
     return new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, side: THREE.DoubleSide });
   },
   joint: () => new THREE.MeshLambertMaterial({ color: '#6a6158' }),
+  // intérieurs de meubles : visibles seulement quand ils sont ouverts
+  'i-blanc': () => new THREE.MeshLambertMaterial({ color: '#f4f4f1' }),
+  'i-gris': () => new THREE.MeshLambertMaterial({ color: '#9a9d9c' }),
+  'i-noir': () => new THREE.MeshLambertMaterial({ color: '#1c1e1f' }),
+  'i-fumee': () => new THREE.MeshLambertMaterial({ color: '#33373a' }),
+  'i-inox': () => new THREE.MeshLambertMaterial({ color: '#c3c7c8', envMap: reflets, reflectivity: 0.5, combine: THREE.MultiplyOperation }),
+  'i-verre': () => new THREE.MeshLambertMaterial({ color: '#dfeef0', transparent: true, opacity: 0.38, depthWrite: false, side: THREE.DoubleSide }),
+  'i-lueur': () => new THREE.MeshBasicMaterial({ color: '#fff3d6' }),
+  'i-vert': () => new THREE.MeshLambertMaterial({ color: '#7f9a56' }),
+  'i-rouge': () => new THREE.MeshLambertMaterial({ color: '#b9503a' }),
+  'i-jaune': () => new THREE.MeshLambertMaterial({ color: '#dcb35c' }),
+  'i-bleu': () => new THREE.MeshLambertMaterial({ color: '#5b7683' }),
+  'i-lin': () => new THREE.MeshLambertMaterial({ color: '#d9c8ae' }),
+  'i-bois': () => new THREE.MeshLambertMaterial({ color: '#b98f60' }),
   terreau: () => new THREE.MeshLambertMaterial({ color: '#4a382b' }),
   ecran: () => new THREE.MeshLambertMaterial({ color: '#15181a', envMap: reflets, reflectivity: 0.1 })
 };

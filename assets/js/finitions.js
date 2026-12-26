@@ -1,9 +1,18 @@
 /* Finitions : réglages de départ, choix proposés et ambiances prêtes à l'emploi. */
-import { REVETEMENTS } from './matieres.js?v=14';
+import { REVETEMENTS } from './matieres.js?v=17';
 
 const L = (c) => ({ m: 'laque', c });
-export const PORTES = { pleine: 'Lisse', panneaux: 'Moulurée', vitree: 'Vitrée', verriere: 'Verrière', cannage: 'Cannage', lames: 'Rainurée' };
+export const PORTES = { pleine: 'Lisse', panneaux: 'Moulurée', vitree: 'Vitrée', verriere: 'Verrière', cannage: 'Cannage', lames: 'Rainurée', miroir: 'Miroir', persienne: 'Persiennes' };
 export const POIGNEES = { bec: 'Béquille', plate: 'Barre plate', bouton: 'Bouton', ronde: 'Béquille ronde' };
+export const POIGNEES_PLACARD = { simple: 'Petite barre', plate: 'Barre plate', longue: 'Grande barre', bouton: 'Bouton', aucune: 'Sans poignée' };
+export const SYSTEMES = { battant: 'Battantes', coulissant: 'Coulissantes', pliant: 'Pliantes' };
+/** Nombre de vantaux d'un placard : celui choisi, sinon selon la largeur. */
+export function nbVantaux(o, largeur) {
+  const s = o.systeme || 'battant';
+  const auto = s === 'coulissant' ? Math.max(2, Math.round(largeur / 0.9)) : (s === 'pliant' ? Math.max(2, 2 * Math.round(largeur / 0.8)) : Math.max(1, largeur < 0.7 ? 1 : 2 * Math.max(1, Math.round(largeur / 1.5))));
+  const n = o.vantaux || auto;
+  return s === 'pliant' ? Math.max(2, 2 * Math.round(n / 2)) : (s === 'coulissant' ? Math.max(2, n) : n);
+}
 export const INTERRUPTEURS = { carre: 'Carré', rond: 'Rond', levier: 'À levier' };
 export const PLINTHES = { droite: 'Droite', moulure: 'Moulurée', aucune: 'Aucune' };
 export const FACADES = { lisse: 'Lisse', cadre: 'À cadre', cannele: 'Cannelée', cannage: 'Cannage', gorge: 'Sans poignée' };
@@ -32,7 +41,7 @@ export function finitions(piece) {
 const MENUISERIES = {
   porte: { modele: 'pleine', m: L('#f6f4ef') },
   entree: { modele: 'panneaux', m: L('#4a2c22') },
-  placard: { modele: 'pleine', m: L('#b9bd9b') },
+  placard: { modele: 'pleine', m: L('#b9bd9b'), poignee: 'simple' },
   garage: { modele: 'pleine', m: L('#ffffff') }
 };
 export function finiOuverture(o) {

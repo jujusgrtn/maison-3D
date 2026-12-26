@@ -1,22 +1,23 @@
 /* Interface : barre du haut, onglets, réglages du plan, fenêtre projet. */
-import { COTES, NOMS_COTES, OUVERTURES, deplacerMur, dimensions, ligne, portions, resoudre } from './plan.js?v=14';
+import { COTES, NOMS_COTES, OUVERTURES, deplacerMur, dimensions, ligne, portions, resoudre } from './plan.js?v=17';
 import {
   annuler, charger, choisir, ecouter, etat, finGroupe, meubleActif, modifier, niveauActif, ouvertureActive,
   peutAnnuler, peutRetablir, pieceActive, prevenir, retablir
-} from './etat.js?v=14';
+} from './etat.js?v=17';
 import {
-  basculerMurs, basculerSoir, cadrer, capturer, changerVue, ecouterFoyer, ecouterMurs, ecouterOuverture, ecouterPiece, ecouterTaille, entrer, manette, pieceVisitee, piecesVisitables, reconstruire
-} from './vue.js?v=14';
-import { ajouterVersion, listerVersions, supprimerVersion } from './stockage.js?v=14';
-import { inconnus, valider } from './schema.js?v=14';
-import { DEMO } from './demo.js?v=14';
-import { $, actionsPas, choix, continu, dire, el, fmt1, ouvrirSection, pas, segments, titre } from './champs.js?v=14';
-import { panneauFinitions, reglagesOuverture } from './panneau-finitions.js?v=14';
-import { COULISSES } from './finitions.js?v=14';
-import { initMeubles, panneauCatalogue, panneauMeuble } from './panneau-meubles.js?v=14';
-import { agencementOuvert, boutonAgencement, panneauAgencement } from './panneau-agencement.js?v=14';
-import { panneauListe } from './panneau-liste.js?v=14';
-import { telecharger, nomFichier } from './fichiers.js?v=14';
+  basculerMurs, basculerSoir, cadrer, capturer, changerVue, ecouterFoyer, ecouterMurs, ecouterOuverture, ecouterPiece, ecouterTaille, entrer, manette, pieceVisitee, piecesVisitables, placardsVisitables, reconstruire
+} from './vue.js?v=17';
+import { ajouterVersion, listerVersions, supprimerVersion } from './stockage.js?v=17';
+import { inconnus, valider } from './schema.js?v=17';
+import { DEMO } from './demo.js?v=17';
+import { $, actionsPas, choix, continu, dire, el, fmt1, ouvrirSection, pas, segments, titre } from './champs.js?v=17';
+import { panneauFinitions, reglagesOuverture } from './panneau-finitions.js?v=17';
+import { COULISSES } from './finitions.js?v=17';
+import { initMeubles, panneauCatalogue, panneauMeuble } from './panneau-meubles.js?v=17';
+import { agencementOuvert, boutonAgencement, panneauAgencement } from './panneau-agencement.js?v=17';
+import { panneauListe } from './panneau-liste.js?v=17';
+import { montrerCalque, panneauCalques } from './panneau-calques.js?v=17';
+import { telecharger, nomFichier } from './fichiers.js?v=17';
 
 /* ---------- panneau ---------- */
 function panneauNiveau() {
@@ -169,15 +170,14 @@ export function pieceCourante() {
 }
 function choixPiece() {
   const p = pieceCourante();
-  const liste = niveauActif().pieces.filter((q) => q.type !== 'escalier' && q.type !== 'placard');
+  const liste = niveauActif().pieces.filter((q) => q.type !== 'escalier');
   return choix('Pièce', [...(p ? [] : [['', 'Choisis une pièce']]), ...liste.map((q) => [q.id, q.nom])], p ? p.id : '', (id) => {
     if (!id) return;
     choisir(id);
-    if (etat.vue === 'visite') entrer(id);
+    if (etat.vue === 'visite') { entrer(id); etat.piece = id; prevenir('selection'); }
   });
 }
 
-const ONGLETS = [['plan', 'Plan'], ['finitions', 'Finitions'], ['meubles', 'Meubles'], ['liste', 'Liste']];
 let dernierPanneau = '';
 function dessinerPanneau() {
   if (continu.actif) return;
@@ -187,26 +187,48 @@ function dessinerPanneau() {
   actionsPas.clear();
   const piece = pieceActive();
   const o = ouvertureActive();
-  const m = etat.fiche ? meubleActif() : null;
+  // dans les calques, toucher un meuble montre sa ligne ; ses réglages s'ouvrent à la demande
+  const m = (etat.onglet === 'calques' ? etat.fiche === 'reglages' : etat.fiche) ? meubleActif() : null;
   let contenu;
   if (m) contenu = panneauMeuble(m);
   else if (etat.onglet === 'finitions') contenu = [choixPiece(), ...panneauFinitions(pieceCourante())];
   else if (etat.onglet === 'meubles' && agencementOuvert(pieceCourante())) contenu = panneauAgencement(pieceCourante());
   else if (etat.onglet === 'meubles') contenu = [choixPiece(), boutonAgencement(pieceCourante()), ...panneauCatalogue(pieceCourante())];
+  else if (etat.onglet === 'calques') contenu = [choixPiece(), ...panneauCalques(pieceCourante(), allerRubrique)];
   else if (etat.onglet === 'liste') contenu = panneauListe();
   else if (piece && o) contenu = panneauOuverture(piece, o);
   else contenu = piece ? panneauPiece(piece) : panneauNiveau();
-  const cle = [etat.niveau, etat.onglet, etat.onglet === 'plan' ? etat.piece : '', etat.ouverture, m ? m.id : ''].join('/');
+  const cle = [etat.niveau, etat.onglet, etat.onglet === 'plan' ? etat.piece : (etat.onglet === 'calques' && pieceCourante() ? pieceCourante().id : ''), etat.ouverture, m ? m.id : ''].join('/');
   const zone = $('panneau');
   const hauteurs = dessinerPanneau.hauteurs || (dessinerPanneau.hauteurs = new Map());
   hauteurs.set(dernierPanneau, zone.scrollTop);
   p.replaceChildren(...contenu.filter(Boolean));
   zone.scrollTop = cle === dernierPanneau || cle.includes('/meubles/') ? hauteurs.get(cle) || 0 : 0;
   dernierPanneau = cle;
+  if (etat.onglet === 'calques' && !m) montrerCalque(p);
   if (cleActive) {
     const f = [...p.querySelectorAll('[data-cle]')].find((x) => x.dataset.cle === cleActive);
     if (f) f.focus({ preventScroll: true });
   }
+}
+/** Depuis les calques : ouvre un onglet sur une rubrique ou une ouverture. */
+function allerRubrique(onglet, piece, section, ouverture = null) {
+  etat.onglet = onglet;
+  choisir(piece, ouverture);
+  const titreSection = section && [...document.querySelectorAll('#panneau-corps summary')].find((s) => s.textContent === section);
+  if (titreSection) titreSection.scrollIntoView({ block: 'start' });
+}
+/** Bouton posé sur la vue : ouvre les calques de la pièce, ou les referme. */
+function basculerCalques() {
+  if (etat.onglet === 'calques' && !$('panneau').hidden && etat.fiche !== 'reglages') {
+    if (etat.vue === 'visite') { panneauVisible(false); dessinerBarre(); } else allerOnglet('meubles');
+    return;
+  }
+  panneauVisible(true);
+  etat.onglet = 'calques';
+  etat.fiche = false;
+  etat.ouverture = null;
+  prevenir('selection');
 }
 function allerOnglet(k) {
   etat.onglet = k;
@@ -233,14 +255,16 @@ function dessinerBarre() {
   $('recadrer').hidden = visite;
   $('soir').hidden = !visite;
   $('voir-mur').hidden = etat.vue === 'dessus';
+  $('voir-calques').setAttribute('aria-pressed', String(etat.onglet === 'calques' && !$('panneau').hidden));
   $('soir').setAttribute('aria-pressed', String(etat.soir));
   if (visite) dessinerPiecesVisite();
 }
 
 function dessinerPiecesVisite() {
   const ici = pieceVisitee();
-  $('pieces-visite').replaceChildren(...piecesVisitables().map((p) => el('button', {
-    type: 'button', class: 'bouton', 'aria-current': String(p.id === ici), onclick: () => { etat.meuble = null; etat.piece = p.id; entrer(p.id); prevenir('selection'); }
+  const placard = etat.piece && placardsVisitables().some((p) => p.id === etat.piece) ? etat.piece : null;
+  $('pieces-visite').replaceChildren(...[...piecesVisitables(), ...placardsVisitables()].map((p) => el('button', {
+    type: 'button', class: 'bouton', 'aria-current': String(p.id === (placard || ici)), onclick: () => { etat.meuble = null; etat.piece = p.id; entrer(p.id); etat.piece = p.id; prevenir('selection'); }
   }, p.nom)));
 }
 
@@ -256,7 +280,7 @@ function allerNiveau(i) {
 const AIDES = {
   dessus: 'Touche une pièce pour la modifier. Deux doigts pour zoomer.',
   '3d': 'Un doigt pour tourner, deux pour zoomer et déplacer.',
-  visite: 'Glisse pour regarder, touche le sol pour avancer, touche un meuble pour le régler.'
+  visite: 'Glisse pour regarder, touche le sol pour avancer. Touche une porte ou un tiroir pour l\u2019ouvrir, un meuble pour le régler.'
 };
 function allerVue(v) {
   if (v === etat.vue) return;
@@ -264,6 +288,7 @@ function allerVue(v) {
   panneauVisible(v !== 'visite');
   dessinerBarre();
   changerVue();
+  prevenir('panneau'); // certains réglages ne concernent que la visite
   if (v === 'visite') dessinerPiecesVisite();
   dire(AIDES[v]);
 }
@@ -374,8 +399,9 @@ export function initUI() {
   $('annuler').addEventListener('click', annuler);
   $('retablir').addEventListener('click', retablir);
   $('recadrer').addEventListener('click', cadrer);
-  $('soir').addEventListener('click', () => { basculerSoir(); $('soir').setAttribute('aria-pressed', String(etat.soir)); });
+  $('soir').addEventListener('click', () => { basculerSoir(); $('soir').setAttribute('aria-pressed', String(etat.soir)); prevenir('panneau'); });
   $('voir-mur').addEventListener('click', basculerMurs);
+  $('voir-calques').addEventListener('click', basculerCalques);
   ecouterMurs((quoi) => {
     $('voir-mur').setAttribute('aria-pressed', String(quoi !== 'fin'));
     if (quoi === 'choix') dire('Touche le mur à rendre transparent.', 6000);
@@ -399,7 +425,7 @@ export function initUI() {
   ecouterTaille((texte) => dire(texte, 1800));
   for (const b of document.querySelectorAll('[data-onglet]')) b.addEventListener('click', () => allerOnglet(b.dataset.onglet));
   initMeubles({ pieceCourante, montrer: () => panneauVisible(true) });
-  $('basculer-panneau').addEventListener('click', () => panneauVisible($('panneau').hidden));
+  $('basculer-panneau').addEventListener('click', () => { panneauVisible($('panneau').hidden); dessinerBarre(); });
   window.addEventListener('keydown', (ev) => {
     if (!(ev.metaKey || ev.ctrlKey) || ev.key.toLowerCase() !== 'z' || ev.target.closest('input')) return;
     ev.preventDefault();

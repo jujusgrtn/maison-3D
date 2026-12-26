@@ -1,5 +1,5 @@
 /* État de l'app : projet ouvert, sélection, annuler / rétablir. */
-import { coherent } from './plan.js?v=14';
+import { coherent } from './plan.js?v=17';
 
 const LIMITE = 80;
 const ecouteurs = new Set();

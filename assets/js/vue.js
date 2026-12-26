@@ -1,14 +1,15 @@
 /* Affichage : caméras, gestes, visite à pied, étiquettes et capture d'image. */
 import * as THREE from '../vendor/three/three.min.js';
 import { OrbitControls } from '../vendor/three/three.min.js';
-import { COTES, DEMI, dimensions, elevation, foyer, horizontal, ligne, net, resoudre, tremies } from './plan.js?v=14';
-import { construire, detruire, emprise } from './scene.js?v=14';
-import { choisir, etat, meubleActif, modifier, niveauActif, pieceActive } from './etat.js?v=14';
-import { creerReflets, purger } from './matieres.js?v=14';
-import { modele } from './catalogue.js?v=14';
-import { chaqueObjet, lampes, majMobilier, objetDe, situer } from './mobilier.js?v=14';
-import { altitude, amener, attacher, bornesTaille, demi, position, suivre } from './placement.js?v=14';
-import { initVignettes } from './vignettes.js?v=14';
+import { COTES, DEMI, dimensions, elevation, foyer, horizontal, ligne, net, resoudre, tremies } from './plan.js?v=17';
+import { construire, detruire, emprise } from './scene.js?v=17';
+import { choisir, etat, meubleActif, modifier, niveauActif, pieceActive, prevenir } from './etat.js?v=17';
+import { creerReflets, purger } from './matieres.js?v=17';
+import { modele } from './catalogue.js?v=17';
+import { actionner, avancerPortes, chaqueObjet, fermerPortes, lampes, majMobilier, nbPortes, objetDe, projections, situer } from './mobilier.js?v=17';
+import { PART_CERCLE, imageProjetee } from './projections.js?v=17';
+import { altitude, amener, attacher, bornesTaille, demi, position, suivre } from './placement.js?v=17';
+import { initVignettes } from './vignettes.js?v=17';
 
 const FOND = '#e6ebea';
 const CIEL = '#cfe2ec';
@@ -66,6 +67,10 @@ export function initVue(elements, actions) {
   renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.domElement.setAttribute('aria-hidden', 'true');
+  // les ombres ne servent qu'aux projecteurs d'ambiance : on ne les recalcule qu'en cas de changement
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.autoUpdate = false;
   hote.prepend(renderer.domElement);
 
   scene = new THREE.Scene();
@@ -110,7 +115,7 @@ export function initVue(elements, actions) {
   initVignettes(renderer);
   cadreMeuble = new THREE.Group();
   const accent = new THREE.MeshBasicMaterial({ color: '#b94a26', depthTest: false, transparent: true });
-  for (let i = 0; i < 4; i += 1) {
+  for (let i = 0; i < 12; i += 1) {
     const b = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), accent);
     b.renderOrder = 9;
     cadreMeuble.add(b);
@@ -160,6 +165,12 @@ export function reconstruire() {
       detruire(maison);
     }
     maison = construire(etat.projet, selection);
+    maison.racine.traverse((o) => {
+      if (!o.isMesh || !o.material.isMeshLambertMaterial) return;
+      o.receiveShadow = true;
+      o.castShadow = o.userData.ouverture !== undefined && !o.material.transparent;
+    });
+    poserVantaux();
     scene.add(maison.racine);
     appliquerPans();
   }
@@ -182,6 +193,73 @@ export function reconstruire() {
   dessiner();
 }
 
+/** Projecteurs d'ambiance de la pièce visitée : au plus deux à la fois, avec leurs ombres. */
+const projecteurs = [];
+const PROJECTEURS_MAX = 2;
+function eclairerProjections(nuit, dedans) {
+  const liste = nuit ? projections(etat.niveau).filter((q) => dedans(q.p)).sort((a, b) => Math.hypot(a.p.x - visite.x, a.p.z - visite.y) - Math.hypot(b.p.x - visite.x, b.p.z - visite.y)).slice(0, PROJECTEURS_MAX) : [];
+  while (projecteurs.length < liste.length) {
+    const s = new THREE.SpotLight('#ffffff', 0);
+    s.decay = 0;
+    s.penumbra = 0.12;
+    s.castShadow = true;
+    s.shadow.mapSize.set(1024, 1024);
+    s.shadow.camera.near = 0.06;
+    s.shadow.camera.far = 14;
+    s.shadow.bias = -0.0015;
+    s.shadow.normalBias = 0.012;
+    s.shadow.radius = 3;
+    projecteurs.push(s);
+    scene.add(s, s.target);
+  }
+  projecteurs.forEach((s, i) => {
+    const q = liste[i];
+    s.visible = Boolean(q);
+    if (!q) return;
+    s.position.copy(q.p);
+    s.target.position.copy(q.p).add(q.d);
+    s.angle = Math.min(1.3, Math.atan(Math.tan(THREE.MathUtils.degToRad(q.a)) / PART_CERCLE));
+    s.map = imageProjetee(q.motif || 'cercle', q.teintes);
+    s.intensity = Math.PI * 1.15 * q.f;
+    s.target.updateMatrixWorld();
+  });
+  renderer.shadowMap.needsUpdate = liste.length > 0;
+  return liste;
+}
+/** Point du mur que touche un projecteur. */
+const tir = new THREE.Raycaster();
+function impact(q) {
+  tir.set(q.p, q.d);
+  tir.far = 12;
+  const h = maison ? tir.intersectObject(maison.niveaux[etat.niveau].tout, true)[0] : null;
+  return q.p.clone().addScaledVector(q.d, h ? h.distance : 3);
+}
+/** Tourne le regard vers le cercle de lumière d'un projecteur. */
+export function regarderLumiere(id) {
+  const q = projections(etat.niveau).find((v) => v.id === id);
+  if (etat.vue !== 'visite' || !q) return;
+  const c = impact(q);
+  // on recule autant que possible, à peu près dans l'axe de la lumière
+  const m = niveauActif().meubles.find((v) => v.id === id);
+  const r = net(etat.projet, niveauActif().pieces.find((p) => p.id === m.piece));
+  const axe = Math.atan2(q.d.x, q.d.z);
+  let mieux = null;
+  for (let x = r.x0 + 0.3; x <= r.x1 - 0.3; x += 0.2) {
+    for (let y = r.y0 + 0.3; y <= r.y1 - 0.3; y += 0.2) {
+      if (!permis(x, y)) continue;
+      const a = Math.atan2(c.x - x, c.z - y) - axe;
+      const note = Math.hypot(c.x - x, c.z - y) - 1.6 * Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) - (Math.hypot(q.p.x - x, q.p.z - y) < 0.5 ? 0.6 : 0);
+      if (!mieux || note > mieux.note) mieux = { x, y, note };
+    }
+  }
+  if (mieux) { visite.x = mieux.x; visite.y = mieux.y; }
+  const [dx, dy] = [c.x - visite.x, c.z - visite.y];
+  visite.cap = Math.atan2(-dx, -dy);
+  visite.site = Math.max(-0.6, Math.min(0.6, Math.atan2(c.y - elevation(etat.projet, etat.niveau) - Math.min(YEUX, niveauActif().hauteur - 0.2), Math.max(0.4, Math.hypot(dx, dy)))));
+  visite.anim = null;
+  dessiner();
+}
+
 /** Éclairage de jour, ou ambiance du soir avec les lampes de la pièce visitée. */
 function eclairer() {
   const nuit = etat.soir && etat.vue === 'visite';
@@ -192,13 +270,25 @@ function eclairer() {
   terrain.material.color.set(nuit ? '#39453c' : '#a8b59a');
   if (etat.vue === 'visite') scene.background.set(nuit ? '#27313d' : CIEL);
   let liste = [];
+  const chambre = nuit ? niveauActif().pieces.find((p) => p.id === visite.piece) : null;
+  const cadreP = chambre ? net(etat.projet, chambre) : null;
+  const ambiance = eclairerProjections(nuit, (q) => cadreP && q.x > cadreP.x0 - 0.1 && q.x < cadreP.x1 + 0.1 && q.z > cadreP.y0 - 0.1 && q.z < cadreP.y1 + 0.1);
+  const teinte = new THREE.Color('#d8cbe2');
+  if (ambiance.length) {
+    teinte.lerp(new THREE.Color(ambiance[0].teintes[0]), 0.3);
+    // un projecteur est allumé : on tamise le reste, sinon ses couleurs se perdent
+    hemi.intensity = 0.4;
+    hemi.color.copy(teinte);
+    soleil.intensity = 0.04;
+    retour.intensity = 0.04;
+    scene.background.set('#1a2029');
+  }
   if (nuit) {
-    const piece = niveauActif().pieces.find((p) => p.id === visite.piece);
-    const r = piece ? net(etat.projet, piece) : null;
+    const r = cadreP;
     const dist = (l) => Math.hypot(l.x - visite.x, l.z - visite.y);
     const dedans = (l) => r && l.x > r.x0 - 0.1 && l.x < r.x1 + 0.1 && l.z > r.y0 - 0.1 && l.z < r.y1 + 0.1;
     liste = lampes(etat.niveau).sort((a, b) => (dedans(b) - dedans(a)) || dist(a) - dist(b)).slice(0, 6);
-    if (r && !liste.some(dedans)) {
+    if (r && !ambiance.length && !liste.some(dedans)) {
       liste.unshift({ x: (r.x0 + r.x1) / 2, y: elevation(etat.projet, etat.niveau) + niveauActif().hauteur - 0.25, z: (r.y0 + r.y1) / 2, force: 0.8 });
       liste.length = Math.min(liste.length, 6);
     }
@@ -211,11 +301,16 @@ function eclairer() {
     }
   }
   // plus il y a de lampes, moins chacune éclaire : la pièce reste lisible
-  const dose = 3 / Math.max(0.8, liste.reduce((t, l) => t + l.force, 0)) ** 0.8;
+  const dose = 3 / Math.max(0.8, liste.reduce((t, l) => t + l.force, 0)) ** 0.8 * (ambiance.length ? 0.22 : 1);
+  // la lumière renvoyée par le mur teinte doucement la pièce
+  for (const q of ambiance) {
+    const c = impact(q).addScaledVector(q.d, -1.1);
+    liste = [{ x: c.x, y: c.y, z: c.z, c: q.teintes[q.motif ? 0 : 1], force: 0.5 * q.f, rebond: true }, ...liste].slice(0, 6);
+  }
   ampoules.forEach((l, i) => {
     l.visible = nuit;
     const q = liste[i];
-    l.intensity = q ? dose * q.force : 0;
+    l.intensity = q ? (q.rebond ? 1 : dose) * q.force : 0;
     l.color.set((q && q.c) || '#ffc98a');
     if (q) l.position.set(q.x, q.y, q.z);
   });
@@ -240,7 +335,7 @@ function visibilites() {
   });
   mobilier.forEach((g, i) => { g.visible = i === etat.niveau; });
   // un coffrage de plafond cacherait la cuisine vue d'en haut
-  chaqueObjet((o, id) => { o.racine.visible = v === 'visite' || !o.mod.voileHaut || id === etat.meuble; });
+  chaqueObjet((o, id) => { o.racine.visible = !o.masque && (v === 'visite' || !o.mod.voileHaut || id === etat.meuble); });
   terrain.visible = v === 'visite';
   scene.background.set(v === 'visite' ? CIEL : FOND);
   ctlPlan.enabled = v === 'dessus' && !glisse;
@@ -280,6 +375,8 @@ export function cadrer() {
 }
 
 export function changerVue() {
+  // les portes ne s'ouvrent qu'en visite : on referme tout en la quittant
+  if (etat.vue !== 'visite') { fermerPortes(); majMobilier(etat.projet, mobilier); battants.clear(); poserVantaux(); visite.placard = null; }
   remettreMurs();
   reconstruire();
   if (etat.vue === 'visite') entrer(etat.piece || visite.piece);
@@ -300,7 +397,7 @@ function rendre(temps) {
     }
     // un objet accroché à un mur effacé s'efface avec lui
     chaqueObjet((o) => {
-      if (o.niveau !== etat.niveau || o.mod.pose !== 'mur') return;
+      if (o.niveau !== etat.niveau || o.masque || o.mod.pose !== 'mur') return;
       const a = o.racine.rotation.y;
       const q = o.racine.position;
       o.racine.visible = (c.position.x - q.x) * Math.sin(a) + (c.position.z - q.z) * Math.cos(a) > 0;
@@ -388,6 +485,34 @@ function majCadre() {
     c.position.set(x, y, z);
     c.scale.set(w, 0.004, d);
   });
+  // depuis les calques, une cage complète montre l'élément même caché derrière un autre
+  const cage = etat.onglet === 'calques' && etat.vue !== 'dessus' && !document.getElementById('panneau').hidden;
+  for (let i = 4; i < 12; i += 1) cadreMeuble.children[i].visible = cage;
+  if (!cage) return;
+  [[0, b, 2 * a + e, e], [0, -b, 2 * a + e, e], [a, 0, e, 2 * b], [-a, 0, e, 2 * b]].forEach(([x, z, w, d], i) => {
+    cadreMeuble.children[4 + i].position.set(x, h + 0.01, z);
+    cadreMeuble.children[4 + i].scale.set(w, 0.008, d);
+    cadreMeuble.children[8 + i].position.set(i % 2 ? a : -a, h / 2, i < 2 ? b : -b);
+    cadreMeuble.children[8 + i].scale.set(e, h, e);
+  });
+}
+
+/** En visite, va dans la pièce du meuble et tourne la tête vers lui. */
+export function regarder(id) {
+  if (etat.vue !== 'visite') return;
+  const n = niveauActif();
+  const m = n.meubles.find((q) => q.id === id);
+  if (!m) return;
+  if (visite.placard ? visite.placard !== m.piece : visite.piece !== m.piece) entrer(m.piece);
+  if (visite.placard) { dessiner(); return; } // devant un placard, on voit déjà tout
+  const p = position(etat.projet, n, m);
+  const [dx, dy] = [p.x - visite.x, p.y - visite.y];
+  const loin = Math.hypot(dx, dy);
+  if (loin > 0.05) visite.cap = Math.atan2(-dx, -dy);
+  const y = altitude(etat.projet, n, m) + m.dim[2] / 2;
+  visite.site = Math.max(-0.95, Math.min(0.7, Math.atan2(y - Math.min(YEUX, n.hauteur - 0.2), Math.max(loin, 0.4))));
+  visite.anim = null;
+  dessiner();
 }
 
 /** Centre du meuble choisi, à l'écran. */
@@ -402,6 +527,7 @@ function placerOutils() {
   outils.hidden = !m || Boolean(glisse);
   if (outils.hidden) return;
   for (const b of outils.children) if (['m-tourner', 'm-supprimer'].includes(b.id)) b.hidden = Boolean(m.fixe);
+  outils.querySelector('#m-ouvrir').hidden = etat.vue !== 'visite' || !nbPortes(m.id);
   const verrou = outils.querySelector('#m-verrou');
   verrou.setAttribute('aria-pressed', String(Boolean(m.fixe)));
   const n = niveauActif();
@@ -436,6 +562,7 @@ export function bouger(liens = []) {
     const q = n.meubles.find((v) => v.id === l.id);
     if (q) situer(etat.projet, etat.niveau, q);
   }
+  if (etat.soir && etat.vue === 'visite') eclairer();
   dessiner();
 }
 
@@ -663,6 +790,80 @@ function pointVise(m, base) {
   return { x: o.x + d.x * t, y: o.z + d.z * t, h: null };
 }
 
+/* ---------- portes et tiroirs, en visite ---------- */
+let portesTemps = 0;
+function animerPortes(temps) {
+  const dt = Math.min(0.05, (temps - portesTemps) / 1000 || 0.016);
+  portesTemps = temps;
+  const calme = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const pas = calme ? 1 : dt / 0.55;
+  const suite = [avancerPortes(pas), avancerVantaux(pas)].some(Boolean);
+  majMobilier(etat.projet, mobilier);
+  visibilites();
+  if (etat.soir) eclairer();
+  dessiner();
+  if (suite) requestAnimationFrame(animerPortes);
+  else portesTemps = 0;
+}
+function lancerPortes() {
+  if (!portesTemps) { portesTemps = performance.now(); requestAnimationFrame(animerPortes); }
+}
+/* Portes des placards de la maison : « placard/vantail » → { k: degré, but: 0 ou 1 }. */
+const battants = new Map();
+function poserVantaux() {
+  if (!maison) return;
+  for (const v of maison.vantaux) {
+    const q = battants.get(`${v.id}/${v.i}`);
+    const k = q ? q.k * q.k * (3 - 2 * q.k) : 0;
+    if (v.axe) v.g.position[v.axe] = v.depart + v.course * k;
+    else v.g.rotation.y = v.base + v.angle * k;
+    if (v.second) v.second.rotation.y = v.angle2 * k;
+  }
+}
+function avancerVantaux(pas) {
+  if (!battants.size) return false;
+  let bouge = false;
+  for (const [cle, q] of battants) {
+    q.k = q.but ? Math.min(1, q.k + pas) : Math.max(0, q.k - pas);
+    if (q.k !== q.but) bouge = true;
+    else if (!q.but) battants.delete(cle);
+  }
+  poserVantaux();
+  return bouge;
+}
+export const placardOuvert = (id) => maison.vantaux.some((v) => v.id === id && battants.has(`${id}/${v.i}`) && battants.get(`${id}/${v.i}`).but === 1);
+/** Ouvre ou ferme les portes d'un placard : une seule (i) ou toutes. */
+export function ouvrirPlacard(id, i = null, oui = null) {
+  if (etat.vue !== 'visite') return;
+  const liste = maison.vantaux.filter((v) => v.id === id);
+  const but = oui === null ? (i === null ? !placardOuvert(id) : !(battants.has(`${id}/${i}`) && battants.get(`${id}/${i}`).but)) : oui;
+  for (const v of liste) {
+    const cle = `${id}/${v.i}`;
+    const k = battants.has(cle) ? battants.get(cle).k : 0;
+    // des portes coulissantes ne s'ouvrent qu'une à la fois
+    const glisse2 = v.systeme === 'coulissant';
+    if (i === null ? !(glisse2 && but && v.i % 2) : v.i === i) battants.set(cle, { k, but: but ? 1 : 0 });
+    else if (glisse2 && but && k) battants.set(cle, { k, but: 0 });
+  }
+  lancerPortes();
+  prevenir('panneau');
+}
+/** Ouvre ou ferme : une porte (i), tout le meuble, ou une liste de meubles. */
+export function ouvrir(ids, i = null, oui = null) {
+  if (etat.vue !== 'visite') return;
+  for (const id of [ids].flat()) actionner(id, i, oui);
+  lancerPortes();
+  prevenir('panneau');
+}
+/** Numéro de la porte touchée, s'il y en a une sous le doigt. */
+function porteSous(ev, id) {
+  if (etat.vue !== 'visite' || !nbPortes(id)) return null;
+  viser(ev);
+  const h = rayon.intersectObject(objetDe(id).racine, true).find((q) => q.object.visible && q.object.material.depthWrite !== false);
+  const i = h && h.object.userData.mobiles ? h.object.userData.mobiles[h.faceIndex] : -1;
+  return i >= 0 ? i : null;
+}
+
 function meubleSous(ev) {
   viser(ev);
   const n = niveauActif();
@@ -670,6 +871,7 @@ function meubleSous(ev) {
     const { x, z } = rayon.ray.origin;
     let choix = null;
     for (const m of n.meubles) {
+      if (m.masque) continue;
       const p = position(etat.projet, n, m);
       const a = (m.rot * Math.PI) / 180;
       const [dx, dy] = [x - p.x, z - p.y];
@@ -738,6 +940,9 @@ function finGlisse(ev) {
     const apres = JSON.parse(JSON.stringify(n.meubles));
     n.meubles = JSON.parse(avant);
     modifier(() => { niveauActif().meubles = apres; });
+  } else if (ev.type === 'pointerup' && etat.vue === 'visite') {
+    const porte = porteSous(ev, etat.meuble);
+    if (porte !== null) ouvrir(etat.meuble, porte);
   }
   dessiner();
 }
@@ -792,7 +997,9 @@ function toucher(ev) {
   const id = meubleSous(ev);
   if (id) {
     const m = niveauActif().meubles.find((q) => q.id === id);
-    choisir(m.piece, null, id);
+    const porte = porteSous(ev, id);
+    if (etat.meuble !== id) choisir(m.piece, null, id);
+    if (porte !== null) ouvrir(id, porte);
     return;
   }
   if (etat.vue === 'dessus') {
@@ -832,6 +1039,7 @@ function toucher(ev) {
   if (etat.meuble) choisir(null);
   const h = touches[0];
   if (h && h.object.userData.cheminee) { surFoyer(h.object.userData.piece); return; }
+  if (ouvertureTouchee(h) && h.object.userData.vantail !== undefined) { ouvrirPlacard(h.object.userData.ouverture, h.object.userData.vantail); return; }
   if (ouvertureTouchee(h)) { surOuverture(h.object.userData.ouverture); return; }
   if (h && h.object.userData.sol && h.object.userData.niveau === etat.niveau && permis(h.point.x, h.point.z)) {
     visite.anim = { x0: visite.x, y0: visite.y, x1: h.point.x, y1: h.point.z, t0: performance.now(), duree: 650 };
@@ -908,8 +1116,41 @@ function permis(x, y) {
   });
 }
 
+/** Placards qu'on peut ouvrir depuis une pièce, avec la porte qui y mène. */
+function acces(piece) {
+  const n = niveauActif();
+  return n.ouvertures.map((o) => resoudre(etat.projet, n, o)).find((t) => t && ['placard', 'porte', 'passage', 'arche'].includes(t.ouverture.type)
+    && ((t.piece === piece && t.voisin) || t.voisin === piece)) || null;
+}
+export function placardsVisitables() {
+  return niveauActif().pieces.filter((p) => p.type === 'placard' && acces(p));
+}
+/** Se place devant un placard, face à lui, et l'ouvre. */
+function entrerPlacard(piece) {
+  const t = acces(piece);
+  if (!t) return false;
+  const devant = t.piece === piece ? t.voisin : t.piece;
+  const s = t.piece === piece ? -t.vers : t.vers;
+  const a = (t.a0 + t.a1) / 2;
+  let [x, y] = [0, 0];
+  for (let recul = 1.75; recul > 0.4; recul -= 0.1) {
+    [x, y] = t.horiz ? [a, t.c + s * recul] : [t.c + s * recul, a];
+    if (permis(x, y)) break;
+  }
+  Object.assign(visite, { x, y, cap: t.horiz ? Math.atan2(0, s) : Math.atan2(s, 0), site: -0.2, anim: null, surSeuil: false, placard: piece.id });
+  signalerPiece(devant.id);
+  if (etat.meuble === null) etat.piece = piece.id;
+  if (t.ouverture.type === 'placard') ouvrirPlacard(t.ouverture.id, null, true);
+  if (etat.soir) eclairer();
+  dessiner();
+  return true;
+}
+
 /** Place le visiteur dans une pièce, dos au coin, tourné vers le centre. */
 export function entrer(id) {
+  const reduit = niveauActif().pieces.find((p) => p.id === id && p.type === 'placard');
+  if (reduit && entrerPlacard(reduit)) return;
+  visite.placard = null;
   const liste = piecesVisitables();
   const piece = liste.find((p) => p.id === id) || liste[0];
   if (!piece) return;

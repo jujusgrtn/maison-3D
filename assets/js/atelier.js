@@ -52,7 +52,29 @@ export class Atelier {
   constructor() {
     this.lots = new Map();
     this.lampes = [];
+    this.projections = [];
     this.pile = [new THREE.Matrix4()];
+    this.mobiles = [];             // portes et tiroirs du meuble, dans l'ordre
+    this.ouverture = () => 0;      // degré d'ouverture de chacun, de 0 à 1
+    this.courant = -1;
+  }
+
+  /** Partie mobile. « type » dit comment elle s'ouvre, « pivot » où sont ses charnières,
+      « course » de combien elle glisse. Renvoie son degré d'ouverture. */
+  mobile(type, pivot, fn, course = 0.4) {
+    const i = this.mobiles.length;
+    this.mobiles.push(type);
+    const k = this.ouverture(i);
+    const [x, y, z] = pivot;
+    const angle = { gauche: [0, -1.75], droite: [0, 1.75], bas: [1.52, 0], haut: [-1.6, 0], couvercle: [-1.25, 0] }[type] || [0, 0];
+    const glisse = { tiroir: [0, 0, course * k], coulisse: [course * k, 0, 0] }[type] || [0, 0, 0];
+    const m = new THREE.Matrix4().compose(V(x + glisse[0], y + glisse[1], z + glisse[2]), new THREE.Quaternion().setFromEuler(new THREE.Euler(angle[0] * k, angle[1] * k, 0)), V(1, 1, 1));
+    this.pile.push(this.base.clone().multiply(m).multiply(new THREE.Matrix4().makeTranslation(-x, -y, -z)));
+    this.courant = i;
+    fn(k);
+    this.courant = -1;
+    this.pile.pop();
+    return k;
   }
 
   get base() { return this.pile[this.pile.length - 1]; }
@@ -78,9 +100,10 @@ export class Atelier {
     const total = this.base.clone().multiply(m);
     const s = g.index ? g.toNonIndexed() : g;
     s.applyMatrix4(total);
-    const dest = this.lots.get(lot) || { p: [], n: [], u: [] };
+    const dest = this.lots.get(lot) || { p: [], n: [], u: [], m: [] };
     this.lots.set(lot, dest);
     const [P, N, U] = [s.attributes.position.array, s.attributes.normal.array, s.attributes.uv.array];
+    for (let i = 0; i < P.length / 9; i += 1) dest.m.push(this.courant);
     if (total.determinant() < 0) {
       // repère en miroir : on inverse l'ordre des sommets
       for (let i = 0; i < P.length / 3; i += 3) {
@@ -238,6 +261,13 @@ export class Atelier {
     this.lampes.push({ x: p.x, y: p.y, z: p.z, force });
   }
 
+  /** Lumière projetée : point de départ, direction et réglages (a : ouverture en degrés, f : force, motif). */
+  projette(x, y, z, dir, reglages) {
+    const p = V(x, y, z).applyMatrix4(this.base);
+    const d = V(...dir).transformDirection(this.base);
+    this.projections.push({ p: [p.x, p.y, p.z], d: [d.x, d.y, d.z], ...reglages });
+  }
+
   /** Transforme les lots en objets affichables. */
   finir(materiau) {
     const g = new THREE.Group();
@@ -247,6 +277,8 @@ export class Atelier {
       b.setAttribute('normal', new THREE.Float32BufferAttribute(d.n, 3));
       b.setAttribute('uv', new THREE.Float32BufferAttribute(d.u, 2));
       const m = new THREE.Mesh(b, materiau(lot));
+      // à quelle porte appartient chaque triangle, pour ouvrir celle qu'on touche
+      if (d.m.some((v) => v >= 0)) m.userData.mobiles = d.m;
       if (m.material.transparent) m.renderOrder = 2;
       g.add(m);
     }

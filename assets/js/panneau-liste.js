@@ -1,13 +1,13 @@
 /* Onglet Liste : tout ce qui a été choisi, pièce par pièce, avec les surfaces. */
-import { choisir, etat, prevenir } from './etat.js?v=14';
-import { COTES, dimensions, horizontal, net, resoudre } from './plan.js?v=14';
-import { DETAILS, PARTIES, choixPartie, modele } from './catalogue.js?v=14';
-import { decrire, decrireRevetement } from './matieres.js?v=14';
-import { INTERRUPTEURS, PARTIES_CHEMINEE, PLINTHES, POIGNEES, PORTES, finiCheminee, finiOuverture, finitions } from './finitions.js?v=14';
-import { objetDe } from './mobilier.js?v=14';
-import { dire, el, fmt1, titre } from './champs.js?v=14';
-import { nomFichier, telecharger } from './fichiers.js?v=14';
-import { tailleCm } from './panneau-meubles.js?v=14';
+import { choisir, etat, prevenir } from './etat.js?v=17';
+import { COTES, dimensions, horizontal, net, resoudre } from './plan.js?v=17';
+import { DETAILS, PARTIES, choixPartie, modele } from './catalogue.js?v=17';
+import { decrire, decrireRevetement } from './matieres.js?v=17';
+import { INTERRUPTEURS, PARTIES_CHEMINEE, PLINTHES, POIGNEES, PORTES, finiCheminee, finiOuverture, finitions } from './finitions.js?v=17';
+import { objetDe } from './mobilier.js?v=17';
+import { dire, el, fmt1, titre } from './champs.js?v=17';
+import { nomFichier, telecharger } from './fichiers.js?v=17';
+import { nomMeuble, tailleCm } from './panneau-meubles.js?v=17';
 
 /** Surfaces utiles pour acheter peinture, sol et plinthes. */
 function mesures(niveau, piece) {
@@ -35,7 +35,8 @@ function lignes() {
   const res = [];
   etat.projet.niveaux.forEach((n, i) => {
     for (const piece of n.pieces) {
-      if (piece.type === 'escalier' || piece.type === 'placard') continue;
+      if (piece.type === 'escalier') continue;
+      if (piece.type === 'placard' && !n.meubles.some((m) => m.piece === piece.id)) continue;
       const f = finitions(piece);
       const q = mesures(n, piece);
       const L = [];
@@ -65,9 +66,9 @@ function lignes() {
         const mod = modele(m.modele);
         const obj = objetDe(m.id);
         const detail = (obj ? obj.parties : []).filter((k) => !DETAILS.has(k) || m.mat[k]).map((k) => `${PARTIES[k][0].toLowerCase()} : ${decrire(choixPartie(mod, k, m.mat, f)).toLowerCase()}`).join(' ; ');
-        const cle = `${mod.id}/${m.dim}/${detail}`;
+        const cle = `${mod.id}/${m.nom || ''}/${m.dim}/${detail}`;
         if (vus.has(cle)) { vus.get(cle).qte += 1; continue; }
-        const l = { categorie: mod.type, nom: mod.nom, detail, qte: 1, dim: tailleCm(m.dim), id: m.id, niveau: i, piece: piece.id };
+        const l = { categorie: mod.type, nom: nomMeuble(m), detail, qte: 1, dim: tailleCm(m.dim), id: m.id, niveau: i, piece: piece.id };
         vus.set(cle, l);
         L.push(l);
       }

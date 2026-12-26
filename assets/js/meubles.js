@@ -3,11 +3,11 @@
    Les noms de parties (bois, tissu, metal...) sont les matières que l'on peut changer. */
 
 const { PI, max, min, round, cos, sin } = Math;
-const deuxCotes = [-1, 1];
-const rangee = (n, fn) => { for (let i = 0; i < n; i += 1) fn(i); };
+export const deuxCotes = [-1, 1];
+export const rangee = (n, fn) => { for (let i = 0; i < n; i += 1) fn(i); };
 
 /* ---------- morceaux communs ---------- */
-function pieds(a, lot, l, p, h, { style = 'droit', retrait = 0.04, r = 0.022 } = {}) {
+export function pieds(a, lot, l, p, h, { style = 'droit', retrait = 0.04, r = 0.022 } = {}) {
   for (const x of deuxCotes) {
     for (const z of deuxCotes) {
       const [px, pz] = [x * (l / 2 - retrait), z * (p / 2 - retrait)];
@@ -68,12 +68,237 @@ function facade(a, lot, x, y, z, l, h, style = 'lisse', cadre = lot) {
   } else a.boite(lot, x, y + j, z + 0.01, w, k, 0.02);
 }
 
+/* ---------- intérieurs, visibles une fois ouverts ---------- */
+/** Boîte ouverte devant : fond, côtés, haut et bas d'épaisseur e. */
+export function bacOuvert(a, lot, x, y, z0, z1, l, h, e = 0.008) {
+  const [zc, p] = [(z0 + z1) / 2, z1 - z0];
+  a.boite(lot, x, y, z0 + e / 2, l, h, e);
+  for (const s of deuxCotes) a.boite(lot, x + s * (l / 2 - e / 2), y, zc, e, h, p);
+  a.boite(lot, x, y, zc, l, e, p);
+  a.boite(lot, x, y + h - e, zc, l, e, p);
+}
+function grille(a, x, y, z0, z1, l) {
+  for (const s of deuxCotes) a.boite('i-inox', x + s * (l / 2 - 0.004), y, (z0 + z1) / 2, 0.006, 0.006, z1 - z0);
+  const n = round((z1 - z0) / 0.03);
+  rangee(n + 1, (i) => a.boite('i-inox', x, y, z0 + ((z1 - z0) * i) / n, l, 0.003, 0.003));
+}
+export const TEINTES = ['i-lin', 'i-bleu', 'i-blanc', 'i-rouge', 'i-vert', 'i-jaune', 'i-gris'];
+function pile(a, x, y, z, r, n) { rangee(n, (i) => a.cyl('i-blanc', x, y + i * 0.011, z, r * 0.62, r, 0.012, 22)); }
+function verreAPied(a, x, y, z, h = 0.11) { a.cyl('i-verre', x, y, z, 0.026, 0.033, h, 12); }
+function casserole(a, x, y, z, r, h, lot = 'i-inox') {
+  a.cyl(lot, x, y, z, r, r, h, 24);
+  a.cyl(lot, x, y + h, z, r * 1.03, r * 0.9, 0.012, 24);
+  a.cyl('i-noir', x, y + h + 0.012, z, 0.012, 0.016, 0.02, 10);
+  for (const s of deuxCotes) a.tige(lot, [x + s * r * 0.95, y + h * 0.72, z], [x + s * (r + 0.035), y + h * 0.75, z], 0.006);
+}
+export function bouteille(a, x, y, z, lot, h = 0.26, r = 0.035) { a.tour(lot, [[r, 0], [r, h * 0.62], [r * 0.4, h * 0.78], [r * 0.4, h], [0, h]], x, y, z, 12); }
+export function linge(a, x, y, z, l, n, k = 0) { rangee(n, (i) => a.coussin(TEINTES[(i + k) % 4], x, y + i * 0.045, z, l, 0.046, 0.26, 0.016)); }
+
+/** Contenu d'un compartiment ouvert. c = { x, y, w, h, z0, z1 } ; k = ouverture. */
+export const CONTENUS = {
+  vaisselle(a, c, bois) {
+    etages(a, c, bois, 0.3, (y, i, h) => {
+      const z = (c.z0 + c.z1) / 2;
+      if (i % 3 === 0) { pile(a, c.x - c.w * 0.24, y, z, min(0.12, c.w * 0.22, (c.z1 - c.z0) * 0.42), 7); pile(a, c.x + c.w * 0.24, y, z, min(0.085, c.w * 0.18), 5); } else if (i % 3 === 1) {
+        const n = max(2, Math.floor(c.w / 0.085));
+        rangee(n, (q) => rangee(2, (r) => verreAPied(a, c.x - c.w / 2 + (c.w * (q + 0.5)) / n, y, z - 0.045 + r * 0.09, min(0.12, h - 0.03))));
+      } else { for (const s of deuxCotes) bol(a, c.x + s * c.w * 0.24, y, z, min(0.08, c.w * 0.18)); }
+    });
+  },
+  cuisson(a, c, bois) {
+    etages(a, c, bois, 0.4, (y, i) => {
+      const z = (c.z0 + c.z1) / 2;
+      const r = min(0.12, c.w * 0.2);
+      if (i % 2) { rangee(3, (q) => a.boite(TEINTES[q + 3], c.x - c.w * 0.3 + q * c.w * 0.3, y, z, c.w * 0.2, 0.16 + (q % 2) * 0.05, 0.12)); } else {
+        casserole(a, c.x - c.w * 0.24, y, z, r, r * 1.15);
+        if (c.w > 0.4) casserole(a, c.x + c.w * 0.25, y, z, r * 0.8, r * 0.8, 'i-rouge');
+      }
+    });
+  },
+  epicerie(a, c, bois) {
+    etages(a, c, bois, 0.32, (y, i) => {
+      const n = max(2, Math.floor(c.w / 0.12));
+      const z = (c.z0 + c.z1) / 2 + 0.05;
+      rangee(n, (q) => {
+        const x = c.x - c.w / 2 + (c.w * (q + 0.5)) / n;
+        if ((q + i) % 3 === 0) { a.cyl(TEINTES[(q + i * 2) % 7], x, y + 0.002, z, 0.04, 0.04, 0.11, 14); a.cyl('i-verre', x, y, z, 0.044, 0.044, 0.16, 14); a.cyl('i-bois', x, y + 0.16, z, 0.045, 0.045, 0.018, 14); } else if ((q + i) % 3 === 1) a.boite(TEINTES[(q * 2 + i) % 7], x, y, z, 0.085, 0.2, 0.06);
+        else bouteille(a, x, y, z, i % 2 ? 'i-vert' : 'i-jaune', 0.25);
+      });
+    });
+  },
+  linge(a, c, bois) {
+    const z = (c.z0 + c.z1) / 2;
+    if (c.h > 1.1) {
+      const y = c.y + c.h - 0.09;
+      a.tige('i-inox', [c.x - c.w / 2, y, z], [c.x + c.w / 2, y, z], 0.011);
+      const n = max(3, Math.floor(c.w / 0.085));
+      rangee(n, (i) => {
+        const x = c.x - c.w / 2 + (c.w * (i + 0.5)) / n;
+        const long = [0.72, 0.86, 0.66, 0.95, 0.78][i % 5] * min(1, (c.h - 0.4) / 1.1);
+        a.tige('i-inox', [x, y, z], [x, y - 0.06, z], 0.0025);
+        a.coussin(TEINTES[(i * 2) % 7], x, y - 0.06 - long, z, 0.036, long, min(0.4, (c.z1 - c.z0) * 0.8), 0.016);
+      });
+      for (const s of deuxCotes) linge(a, c.x + s * c.w * 0.24, c.y, z, min(0.32, c.w * 0.4), 3, s + 1);
+      return;
+    }
+    etages(a, c, bois, 0.36, (y, i, h) => { const n = c.w > 0.5 ? 2 : 1; rangee(n, (q) => linge(a, c.x + (n > 1 ? (q - 0.5) * c.w * 0.48 : 0), y, z, min(0.34, (c.w / n) * 0.82), max(2, min(4, Math.floor((h - 0.05) / 0.05))), q + i)); });
+  },
+  divers(a, c, bois) {
+    etages(a, c, bois, 0.34, (y, i, h) => {
+      const z = (c.z0 + c.z1) / 2;
+      const H = min(0.24, h - 0.04);
+      const n = Math.floor((c.w * 0.5) / 0.032);
+      rangee(n, (q) => a.boite(TEINTES[(q * 3 + i) % 7], c.x - c.w / 2 + 0.03 + q * 0.032, y, z, 0.027, H * (0.78 + ((q * 7) % 5) * 0.055), min(0.17, c.z1 - c.z0 - 0.04)));
+      if (c.w > 0.3) { a.boite('i-lin', c.x + c.w * 0.25, y, z, c.w * 0.34, min(0.15, H), min(0.26, (c.z1 - c.z0) * 0.8)); a.boite('i-bois', c.x + c.w * 0.25, y + min(0.15, H), z, c.w * 0.35, 0.012, min(0.27, (c.z1 - c.z0) * 0.82)); }
+    });
+  },
+  frigo(a, c) {
+    bacOuvert(a, 'i-blanc', c.x, c.y, c.z0, c.z1, c.w, c.h, 0.018);
+    a.boite('i-lueur', c.x, c.y + c.h - 0.024, c.z1 - 0.12, c.w * 0.5, 0.005, 0.05);
+    const z = (c.z0 + c.z1) / 2;
+    const w = c.w - 0.05;
+    const bas = min(0.24, c.h * 0.24);
+    for (const s of deuxCotes) {
+      const x = c.x + s * w * 0.25;
+      rangee(4, (i) => a.boule(['i-vert', 'i-rouge', 'i-jaune', 'i-vert'][(i + (s > 0 ? 1 : 0)) % 4], x - w * 0.12 + (i % 2) * w * 0.22, c.y + 0.07 + (i > 1 ? 0.05 : 0), z + (i % 3) * 0.05 - 0.03, 0.045, 0.042, 0.045, 10));
+      bacOuvert(a, 'i-verre', x, c.y + 0.022, c.z0 + 0.03, c.z1 - 0.03, w * 0.48, bas - 0.04, 0.005);
+      a.boite('i-verre', x, c.y + 0.022, c.z1 - 0.03, w * 0.48, bas - 0.04, 0.006);
+    }
+    const n = max(1, round((c.h - bas) / 0.3));
+    rangee(n, (i) => {
+      const y = c.y + bas + ((c.h - bas) * i) / n;
+      a.boite('i-verre', c.x, y, z, w, 0.006, c.z1 - c.z0 - 0.05);
+      a.boite('i-inox', c.x, y - 0.001, c.z1 - 0.03, w, 0.009, 0.008);
+      const h = y + 0.007;
+      if (i % 3 === 0) { a.boite('i-lin', c.x - w * 0.28, h, z, 0.12, 0.09, 0.18); a.cyl('i-rouge', c.x + w * 0.02, h, z, 0.05, 0.055, 0.1, 18); a.cyl('i-blanc', c.x + w * 0.3, h, z, 0.06, 0.07, 0.07, 18); } else if (i % 3 === 1) { bouteille(a, c.x - w * 0.34, h, z, 'i-vert', 0.23); a.boite('i-jaune', c.x - w * 0.02, h, z, 0.16, 0.06, 0.12); a.boite('i-bleu', c.x + w * 0.3, h, z, 0.09, 0.15, 0.09); } else { rangee(6, (q) => a.boule('i-lin', c.x - w * 0.3 + (q % 3) * 0.05, h + 0.028, z - 0.03 + (q > 2 ? 0.055 : 0), 0.021, 0.027, 0.021, 8)); casserole(a, c.x + w * 0.22, h, z, 0.085, 0.08, 'i-bleu'); }
+    });
+  },
+  congel(a, c) {
+    bacOuvert(a, 'i-blanc', c.x, c.y, c.z0, c.z1, c.w, c.h, 0.022);
+    const n = max(2, round(c.h / 0.22));
+    const h = (c.h - 0.05) / n;
+    rangee(n, (i) => {
+      const y = c.y + 0.026 + i * h;
+      a.boite(TEINTES[(i * 2 + 1) % 7], c.x - c.w * 0.18, y + 0.01, c.z1 - 0.12, c.w * 0.36, h * 0.6, 0.1);
+      a.boite(TEINTES[(i * 2 + 4) % 7], c.x + c.w * 0.22, y + 0.01, c.z1 - 0.12, c.w * 0.26, h * 0.5, 0.1);
+      bacOuvert(a, 'i-verre', c.x, y, c.z0 + 0.03, c.z1 - 0.03, c.w - 0.06, h - 0.02, 0.005);
+      a.boite('i-verre', c.x, y, c.z1 - 0.03, c.w - 0.06, h - 0.02, 0.008);
+      a.boite('i-blanc', c.x, y + h - 0.05, c.z1 - 0.022, c.w * 0.4, 0.022, 0.012);
+    });
+  },
+  lave(a, c, bois, k) {
+    bacOuvert(a, 'i-inox', c.x, c.y, c.z0, c.z1, c.w, c.h, 0.012);
+    const w = c.w - 0.06;
+    const [p0, p1] = [c.z0 + 0.03, c.z1 - 0.04];
+    // panier du bas : assiettes et couverts
+    let g = k * 0.3;
+    const y0 = c.y + 0.07;
+    grille(a, c.x, y0, p0 + g, p1 + g, w);
+    for (const s of deuxCotes) a.boite('i-inox', c.x + s * w / 2, y0 + 0.09, (p0 + p1) / 2 + g, 0.005, 0.005, p1 - p0);
+    for (const z of [p0, p1]) a.boite('i-inox', c.x, y0 + 0.09, z + g, w, 0.005, 0.005);
+    rangee(9, (i) => a.cyl('i-blanc', c.x - w * 0.12, y0 + 0.11, p0 + 0.05 + i * 0.04 + g, 0.105, 0.105, 0.007, 22, false, PI / 2 - 0.16));
+    a.boite('i-gris', c.x + w * 0.36, y0 + 0.006, (p0 + p1) / 2 + g, w * 0.18, 0.1, 0.2);
+    rangee(6, (i) => a.boite('i-inox', c.x + w * (0.31 + (i % 2) * 0.09), y0 + 0.08, (p0 + p1) / 2 - 0.07 + i * 0.028 + g, 0.01, 0.12, 0.003));
+    // panier du haut : verres et bols
+    g = k * 0.12;
+    const y1 = c.y + c.h * 0.56;
+    grille(a, c.x, y1, p0 + g, p1 + g, w);
+    for (const s of deuxCotes) a.boite('i-inox', c.x + s * w / 2, y1 + 0.07, (p0 + p1) / 2 + g, 0.005, 0.005, p1 - p0);
+    for (const z of [p0, p1]) a.boite('i-inox', c.x, y1 + 0.07, z + g, w, 0.005, 0.005);
+    rangee(12, (i) => verreAPied(a, c.x - w * 0.38 + (i % 3) * 0.08, y1 + 0.008, p0 + 0.06 + Math.floor(i / 3) * 0.095 + g, 0.11));
+    rangee(3, (i) => a.tour('i-bleu', [[0.065, 0], [0.05, 0.04], [0.025, 0.055], [0, 0.055]], c.x + w * 0.26, y1 + 0.008, p0 + 0.09 + i * 0.13 + g, 18));
+  },
+  rien() {},
+  evier(a, c) {
+    const z = c.z0 + 0.12;
+    const y = c.y + c.h;
+    a.tube('i-gris', [[c.x, y - 0.16, z + 0.1], [c.x, y - 0.32, z + 0.1], [c.x + 0.05, y - 0.38, z + 0.08], [c.x + 0.1, y - 0.3, z + 0.04], [c.x + 0.14, y - 0.3, z - 0.1]], 0.02, 22, 10);
+    for (const s of deuxCotes) a.tube(s > 0 ? 'i-rouge' : 'i-bleu', [[c.x - 0.12 + s * 0.02, y - 0.02, z - 0.05], [c.x - 0.12 + s * 0.03, y - 0.3, z - 0.08], [c.x - 0.1 + s * 0.04, y - 0.42, z - 0.11]], 0.007, 14, 6);
+    const n = c.w > 0.6 ? 2 : 1;
+    rangee(n, (i) => { const x = c.x + c.w * (n > 1 ? 0.14 + i * 0.22 : 0.22); a.boite(i ? 'i-vert' : 'i-gris', x, c.y, c.z1 - 0.2, min(0.18, c.w * 0.3), min(0.34, c.h * 0.5), 0.26); a.boite('i-noir', x, c.y + min(0.34, c.h * 0.5), c.z1 - 0.2, min(0.185, c.w * 0.31), 0.014, 0.265); });
+    rangee(3, (i) => bouteille(a, c.x - c.w * 0.38 + i * 0.085, c.y, c.z1 - 0.13 - (i % 2) * 0.07, ['i-blanc', 'i-bleu', 'i-jaune'][i], 0.24 + (i % 2) * 0.03, 0.034));
+  }
+};
+function bol(a, x, y, z, r) { rangee(3, (i) => a.tour('i-lin', [[r * 0.4, 0], [r * 0.85, r * 0.45], [r, r * 0.8], [r * 0.93, r * 0.8], [r * 0.4, r * 0.12], [0, r * 0.1]], x, y + i * 0.022, z, 20)); }
+/** Tablettes régulières ; fn garnit chaque niveau. */
+export function etages(a, c, bois, pas, fn) {
+  const n = max(1, round(c.h / pas));
+  const h = c.h / n;
+  rangee(n, (i) => {
+    const y = c.y + i * h;
+    if (i) a.boite(bois, c.x, y - 0.009, (c.z0 + c.z1) / 2 - 0.01, c.w, 0.018, c.z1 - c.z0 - 0.03);
+    fn(y + (i ? 0.009 : 0), i, h - 0.018);
+  });
+}
+/** Boîte d'un tiroir tiré, fixée derrière sa façade. */
+export function boiteTiroir(a, bois, x, y, zf, l, h, p, genre) {
+  const e = 0.012;
+  const zc = zf - p / 2;
+  a.boite(bois, x, y, zc, l, 0.01, p);
+  for (const s of deuxCotes) a.boite(bois, x + s * (l / 2 - e / 2), y, zc, e, h, p);
+  a.boite(bois, x, y, zf - p + e / 2, l, h, e);
+  const [w, d] = [l - 0.05, p - 0.05];
+  if (genre === 'linge') { const n = max(1, round(w / 0.3)); rangee(n, (i) => rangee(max(1, min(3, Math.floor(h / 0.05))), (q) => a.coussin(TEINTES[(i + q) % 4], x - w / 2 + (w * (i + 0.5)) / n, y + 0.012 + q * 0.042, zc, (w / n) * 0.88, 0.044, min(0.3, d), 0.016))); } else if (genre === 'divers' || h < 0.05) { a.boite('i-lin', x - w * 0.22, y + 0.012, zc, w * 0.4, min(0.03, h * 0.5), d * 0.6); a.boite('i-bleu', x + w * 0.24, y + 0.012, zc, w * 0.28, min(0.05, h * 0.6), d * 0.4); } else if (h < 0.16) {
+    // couverts rangés par compartiments
+    const n = max(3, round(w / 0.1));
+    rangee(n + 1, (i) => a.boite('i-bois', x - w / 2 + (w * i) / n, y + 0.01, zc, 0.006, min(0.05, h * 0.7), d));
+    rangee(n, (i) => rangee(3, (q) => a.boite(i % 4 === 3 ? 'i-bois' : 'i-inox', x - w / 2 + (w * (i + 0.27 + q * 0.23)) / n, y + 0.014, zc, 0.012, 0.004, d * 0.62)));
+  } else {
+    const r = min(0.12, w * 0.2, d * 0.32);
+    const n = max(1, Math.floor(w / (r * 2.5)));
+    rangee(n, (i) => casserole(a, x - w / 2 + (w * (i + 0.5)) / n, y + 0.012, zc, r * (i % 2 ? 0.82 : 1), min(h * 0.62, r * 1.2), ['i-inox', 'i-rouge', 'i-noir'][i % 3]));
+  }
+}
+/** Rangements au dos d'une porte de réfrigérateur. */
+function balconnets(a, x, y, z, l, h) {
+  const n = max(1, Math.floor(h / 0.34));
+  a.boite('i-blanc', x, y + 0.02, z - 0.006, l - 0.05, h - 0.04, 0.012);
+  rangee(n, (i) => {
+    const yy = y + 0.05 + (h * i) / n;
+    a.boite('i-blanc', x, yy, z - 0.06, l - 0.09, 0.01, 0.1);
+    a.boite('i-verre', x, yy, z - 0.108, l - 0.09, 0.09, 0.006);
+    rangee(max(2, Math.floor(l / 0.14)), (q) => bouteille(a, x - l * 0.3 + q * 0.12, yy + 0.01, z - 0.058, ['i-vert', 'i-blanc', 'i-rouge', 'i-jaune'][(q + i) % 4], 0.2 + ((q + i) % 2) * 0.05, 0.032));
+  });
+}
+/** Micro-ondes posé dans sa niche, avec sa propre porte. visible : la porte du meuble est ouverte. */
+function microOndes(a, c, visible) {
+  const [w, h, p] = [min(0.52, c.w - 0.03), min(0.31, c.h - 0.05), min(0.38, c.z1 - c.z0 - 0.04)];
+  const zf = c.z1 - 0.03;
+  const [wp, xp] = [w * 0.77, c.x - w / 2 + (w * 0.77) / 2];
+  const ouvre = a.mobile('gauche', [c.x - w / 2, c.y, zf + 0.012], () => {
+    if (!visible) return;
+    a.boite('vitro', xp, c.y + 0.014, zf + 0.006, wp - 0.004, h - 0.004, 0.012);
+    a.boite('i-noir', xp - w * 0.01, c.y + 0.06, zf + 0.0125, w * 0.58, h * 0.62, 0.001);
+    a.boite('i-inox', c.x + w * 0.225, c.y + 0.05, zf + 0.022, 0.01, h - 0.08, 0.012);
+  });
+  if (!visible) return;
+  const xb = c.x + w / 2 - (w - wp) / 2;
+  a.boite('i-fumee', xb, c.y + 0.012, zf - p / 2, w - wp, h, p);
+  if (ouvre) {
+    bacOuvert(a, 'i-fumee', xp, c.y + 0.012, zf - p, zf, wp, h, 0.012);
+    bacOuvert(a, 'i-blanc', xp, c.y + 0.024, zf - p + 0.012, zf - 0.002, wp - 0.024, h - 0.024, 0.01);
+    a.cyl('i-verre', xp, c.y + 0.04, zf - p / 2, 0.13, 0.135, 0.008, 28);
+    a.boite('i-lueur', xp + wp / 2 - 0.024, c.y + h * 0.6, zf - p / 2, 0.003, 0.04, 0.05);
+    bol(a, xp, c.y + 0.048, zf - p / 2, 0.065);
+  } else a.boite('i-fumee', xp, c.y + 0.012, zf - p / 2, wp, h, p);
+  for (const s of deuxCotes) a.boite('i-noir', c.x + s * w * 0.4, c.y, zf - p / 2, 0.03, 0.014, p * 0.8);
+  a.boite('i-lueur', c.x + w * 0.385, c.y + h * 0.82, zf + 0.0005, w * 0.13, 0.016, 0.001);
+  rangee(6, (i) => a.boite('i-gris', c.x + w * (0.35 + (i % 2) * 0.07), c.y + h * (0.62 - Math.floor(i / 2) * 0.13), zf + 0.001, 0.022, 0.018, 0.002));
+  a.cyl('i-inox', c.x + w * 0.385, c.y + h * 0.14, zf + 0.008, 0.02, 0.018, 0.016, 20, false, PI / 2);
+}
+/** Four ouvert : cavité sombre, deux grilles et sa lampe. */
+function cavite(a, x, y, z1, l, h, p = 0.44) {
+  bacOuvert(a, 'i-fumee', x, y, z1 - p, z1, l, h, 0.03);
+  for (const t of [0.34, 0.66]) grille(a, x, y + h * t, z1 - p + 0.04, z1 - 0.02, l - 0.07);
+  a.boite('i-lueur', x + l * 0.24, y + h - 0.034, z1 - p * 0.6, 0.05, 0.004, 0.05);
+}
+
 /** Meuble à caissons : buffets, commodes, chevets, cuisines, armoires...
     cols : colonnes [{ w, cases: [{ t: 'p'|'t'|'o'|'v', h }] }] (porte, tiroir, ouvert, vitre). */
-function caisson(a, l, p, h, o) {
+export function caisson(a, l, p, h, o) {
   const {
     cols, style = 'lisse', assise = 'pieds', hp = 0.15, bois = 'bois', face = bois, dessus = bois, ep = 0.022,
-    poi = 'barre', metal = 'metal', debord = 0, tablettes = 0, sansDessus = false, sansHaut = false, piedStyle = 'compas', retraitSocle = 0.05
+    poi = 'barre', metal = 'metal', dedans = 'divers', debord = 0, tablettes = 0, sansDessus = false, sansHaut = false, piedStyle = 'compas', retraitSocle = 0.05
   } = o;
   const prise = (k) => (style === 'gorge' ? 'aucune' : k || poi);
   // joint d'ombre entre les façades de cuisine
@@ -106,18 +331,26 @@ function caisson(a, l, p, h, o) {
       if (k.t === 'o') {
         rangee(k.n || tablettes, (q) => a.boite(bois, xc, y + (hh * (q + 1)) / ((k.n || tablettes) + 1), zc, w - ep, ep * 0.8, prof - 0.02));
       } else if (k.t === 't') {
-        ombre(xc, y, w, hh);
-        facade(a, face, xc, y, zf, w, hh, style === 'vitre' ? 'lisse' : style, o.cadre || face);
-        if (barre) barreRainuree(a, metal, xc, y + hh - min(0.045, hh / 2), zf + 0.018, 'h', w > 0.9 ? 0.3 : 0.17);
-        else poignee(a, metal, xc, y + hh * (hh > 0.24 ? 0.8 : 0.5), zf + 0.018, prise(k.poi), 'h');
+        const tire = a.mobile('tiroir', [xc, y, zf], (q) => {
+          facade(a, face, xc, y, zf, w, hh, style === 'vitre' ? 'lisse' : style, o.cadre || face);
+          if (barre) barreRainuree(a, metal, xc, y + hh - min(0.045, hh / 2), zf + 0.018, 'h', w > 0.9 ? 0.3 : 0.17);
+          else poignee(a, metal, xc, y + hh * (hh > 0.24 ? 0.8 : 0.5), zf + 0.018, prise(k.poi), 'h');
+          if (q) boiteTiroir(a, bois, xc, y + 0.016, zf, w - 0.05, max(0.03, hh - 0.055), min(prof - 0.03, 0.5), k.dedans || dedans);
+        }, min(prof * 0.76, 0.42));
+        if (!tire) ombre(xc, y, w, hh);
       } else {
         const nb = k.d || (w > 0.62 ? 2 : 1);
+        let grand = 0;
         rangee(nb, (q) => {
           const lw = w / nb;
           const cx = x + lw * (q + 0.5);
-          if (k.t !== 'v') ombre(cx, y, lw, hh);
-          facade(a, face, cx, y, zf, lw, hh, k.t === 'v' ? 'vitre' : style, o.cadre || face);
           const cote = nb === 2 ? (q ? -1 : 1) : (k.g ? -1 : 1);
+          const type = k.bascule || (cote > 0 ? 'gauche' : 'droite');
+          const pivot = { bas: [cx, y + 0.002, zf], haut: [cx, y + hh, zf + 0.02] }[type] || [cx - (cote * lw) / 2, y, zf + 0.02];
+          const ouvre = a.mobile(type, pivot, (d) => {
+          facade(a, face, cx, y, zf, lw, hh, k.t === 'v' ? 'vitre' : style, o.cadre || face);
+          if (d && k.dedans === 'frigo') balconnets(a, cx, y, zf, lw, hh);
+          if (d && k.dedans === 'lave') { a.boite('i-inox', cx, y + 0.02, zf - 0.004, lw - 0.03, hh - 0.04, 0.008); a.boite('i-gris', cx - lw * 0.1, y + hh * 0.5, zf - 0.01, 0.16, 0.1, 0.006); a.cyl('i-noir', cx + lw * 0.16, y + hh * 0.55, zf - 0.01, 0.025, 0.025, 0.006, 16, false, PI / 2); }
           if (barre) {
             // en bas des façades hautes, en haut des façades basses
             const long = min(0.17, lw * 0.6);
@@ -127,7 +360,11 @@ function caisson(a, l, p, h, o) {
           }
           const py = o.haut ? y + min(0.12, hh * 0.3) : (hh > 1.2 ? y + min(hh * 0.5, 1.02 - y) : y + hh - min(0.14, hh * 0.3));
           poignee(a, metal, cx + cote * (lw / 2 - 0.04), max(py, y + 0.05), zf + 0.018, prise(k.poi), 'v');
+          });
+          grand = max(grand, ouvre);
+          if (!ouvre && k.t !== 'v') ombre(cx, y, lw, hh);
         });
+        if (grand) CONTENUS[k.dedans || dedans](a, { x: xc, y: y + (n === c.cases.length - 1 ? ep : ep * 0.4), w: w - ep * 2, h: hh - ep * (n === c.cases.length - 1 ? 1.4 : 0.8) - (n ? 0 : ep), z0: -p / 2 + 0.014, z1: p / 2 - 0.028 }, bois, grand);
         if (k.t === 'v') rangee(2, (q) => a.boite(bois, xc, y + (hh * (q + 1)) / 3, zc, w - ep, 0.012, prof - 0.03));
       }
     });
@@ -135,7 +372,7 @@ function caisson(a, l, p, h, o) {
   });
 }
 
-function contour(l, p, forme, n = 40) {
+export function contour(l, p, forme, n = 40) {
   if (forme === 'rect') return [[-l / 2, -p / 2], [l / 2, -p / 2], [l / 2, p / 2], [-l / 2, p / 2]];
   const pts = [];
   rangee(n, (i) => {
@@ -152,7 +389,7 @@ function contour(l, p, forme, n = 40) {
   return pts;
 }
 
-function livres(a, x, y, z, l, h, graine = 1) {
+export function livres(a, x, y, z, l, h, graine = 1) {
   let q = 0;
   let s = graine * 7919;
   const suite = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
@@ -168,7 +405,7 @@ function coussinDeco(a, lot, x, y, z, t, ry, rx = -0.35) {
 }
 
 /* ---------- plantes ---------- */
-function pot(a, r, h, x = 0, y = 0, z = 0, lot = 'pot') {
+export function pot(a, r, h, x = 0, y = 0, z = 0, lot = 'pot') {
   a.tour(lot, [[r * 0.72, 0], [r * 0.95, h * 0.6], [r, h], [r * 0.9, h], [r * 0.86, h * 0.86]], x, y, z, 20);
   a.cyl('terreau', x, y + h * 0.84, z, r * 0.87, r * 0.87, 0.01, 16);
 }
@@ -299,7 +536,7 @@ export const PLANTES = {
 };
 
 /* ---------- robinetterie ---------- */
-function robinet(a, x, y, z, h = 0.2, avance = 0.15) {
+export function robinet(a, x, y, z, h = 0.2, avance = 0.15) {
   a.cyl('robinet', x, y, z, 0.022, 0.018, 0.03, 14);
   a.tube('robinet', [[x, y + 0.02, z], [x, y + h * 0.8, z], [x, y + h, z + avance * 0.4], [x, y + h * 0.95, z + avance * 0.9], [x, y + h * 0.78, z + avance]], 0.011, 18, 8);
   a.tige('robinet', [x + 0.02, y + 0.05, z], [x + 0.075, y + 0.075, z], 0.006);
@@ -554,7 +791,7 @@ export const FABRIQUE = {
       four(a, 0, 0.13, p / 2 - 0.032, l - 0.012, 0.6);
       facade(a, 'facade', 0, 0.73, p / 2 - 0.03, l, y - 0.73);
     } else {
-      caisson(a, l, p - 0.02, y, { cols: profil, assise: 'socle', hp: 0.1, bois: 'caisson', face: 'facade', socle: 'facade', style: face, sansDessus: true, sansHaut: Boolean(o.evier), poi: o.poi || 'barre' });
+      caisson(a, l, p - 0.02, y, { cols: profil, assise: 'socle', hp: 0.1, bois: 'caisson', face: 'facade', socle: 'facade', style: face, sansDessus: true, sansHaut: Boolean(o.evier), poi: o.poi || 'barre', dedans: o.evier ? 'evier' : 'cuisson' });
       if (o.lave) a.boite('noir', 0, y - 0.022, p / 2 - 0.028, l - 0.02, 0.012, 0.02);
     }
     if (o.sansPlan) return;
@@ -576,14 +813,22 @@ export const FABRIQUE = {
     // module en L : dos et côté gauche contre les murs
     const q = 0.6;
     const y = h - 0.038;
-    a.boite('caisson', 0, 0.1, -p / 2 + q / 2, l, y - 0.1, q - 0.04);
-    a.boite('caisson', -l / 2 + q / 2, 0.1, 0, q - 0.04, y - 0.1, p);
+    a.boite('caisson', -l / 2 + q / 2 - 0.01, 0.1, -p / 2 + q / 2 - 0.01, q - 0.02, y - 0.1, q - 0.02);
     a.boite('facade', (q - 0.05) / 2, 0, -p / 2 + (q - 0.05) / 2, l - q, 0.1, q - 0.07);
-    facade(a, 'facade', -l / 2 + q + (l - q) / 2, 0.1, -p / 2 + q - 0.03, l - q, y - 0.1, o.facade || 'lisse');
-    a.dans(-l / 2 + q - 0.03, 0, -p / 2 + q + (p - q) / 2, PI / 2, () => facade(a, 'facade', 0, 0.1, 0, p - q, y - 0.1, o.facade || 'lisse'));
-    a.plaque('plan', [[-l / 2, -p / 2], [l / 2, -p / 2], [l / 2, -p / 2 + q], [-l / 2 + q, -p / 2 + q], [-l / 2 + q, p / 2], [-l / 2, p / 2]], y, 0.038, 0.002);
     const barre = o.poi === 'rainuree';
-    if (o.facade !== 'gorge') poignee(a, 'metal', l / 2 - (barre ? 0.115 : 0.05), y - (barre ? 0.045 : 0.12), -p / 2 + q - 0.01, o.poi || 'barre', barre ? 'h' : 'v');
+    // deux portes en équerre ; chacune cache la moitié du meuble
+    const aile = (long, droite) => {
+      const ouvre = a.mobile(droite ? 'droite' : 'gauche', [(droite ? 1 : -1) * (long / 2), 0.1, 0.02], () => {
+        facade(a, 'facade', 0, 0.1, 0, long, y - 0.1, o.facade || 'lisse');
+        if (droite && o.facade !== 'gorge') poignee(a, 'metal', -long / 2 + (barre ? 0.115 : 0.05), y - (barre ? 0.045 : 0.12), 0.02, o.poi || 'barre', barre ? 'h' : 'v');
+      });
+      if (!ouvre) { a.boite('caisson', 0, 0.1, -q / 2 + 0.01, long, y - 0.1, q - 0.04); return; }
+      bacOuvert(a, 'caisson', 0, 0.1, -q + 0.03, -0.002, long, y - 0.1, 0.018);
+      CONTENUS.cuisson(a, { x: 0, y: 0.12, w: long - 0.04, h: y - 0.14, z0: -q + 0.05, z1: -0.01 }, 'caisson');
+    };
+    a.dans(-l / 2 + q + (l - q) / 2, 0, -p / 2 + q - 0.03, 0, () => aile(l - q, true));
+    a.dans(-l / 2 + q - 0.03, 0, -p / 2 + q + (p - q) / 2, PI / 2, () => aile(p - q, false));
+    a.plaque('plan', [[-l / 2, -p / 2], [l / 2, -p / 2], [l / 2, -p / 2 + q], [-l / 2 + q, -p / 2 + q], [-l / 2 + q, p / 2], [-l / 2, p / 2]], y, 0.038, 0.002);
   },
   cuisineHaut(a, { l, p, h }, o) {
     if (o.ouvert) {
@@ -591,37 +836,50 @@ export const FABRIQUE = {
       garnir(a, 4, 0.022, l, 0, true);
       return;
     }
-    caisson(a, l, p, h, { cols: o.cols || [{ cases: [{ t: o.vitre ? 'v' : 'p' }] }], assise: 'suspendu', bois: 'caisson', face: 'facade', style: o.facade || 'lisse', sansDessus: true, haut: true, poi: o.poi || 'barre' });
+    caisson(a, l, p, h, { cols: o.cols || [{ cases: [{ t: o.vitre ? 'v' : 'p' }] }], assise: 'suspendu', bois: 'caisson', face: 'facade', style: o.facade || 'lisse', sansDessus: true, haut: true, poi: o.poi || 'barre', dedans: 'vaisselle' });
   },
   colonne(a, { l, p, h }, o) {
     if (o.four) {
-      caisson(a, l, p, h, { poi: o.poi || 'barre', cols: [{ cases: [{ t: 'p', h: h - 1.62, d: 1 }, { t: 'o', h: 0.98 }, { t: 't', h: 0.54 }] }], assise: 'socle', hp: 0.1, bois: 'caisson', face: 'facade', socle: 'facade', style: o.facade || 'lisse', sansDessus: true, haut: true });
+      caisson(a, l, p, h, { poi: o.poi || 'barre', cols: [{ cases: [{ t: 'p', h: h - 1.62, d: 1 }, { t: 'o', h: 0.98 }, { t: 't', h: 0.54 }] }], assise: 'socle', hp: 0.1, bois: 'caisson', face: 'facade', socle: 'facade', style: o.facade || 'lisse', sansDessus: true, haut: true, dedans: 'cuisson' });
       four(a, 0, 0.67, p / 2 - 0.02, l - 0.012, 0.58);
       four(a, 0, 1.26, p / 2 - 0.02, l - 0.012, 0.35, true);
       return;
     }
-    caisson(a, l, p, h, { poi: o.poi || 'barre', cols: [{ cases: o.cases || [{ t: 'p', h: 1, d: 1 }, { t: 'p', h: 1.5, d: 1 }] }], assise: 'socle', hp: 0.1, bois: o.cases && o.massif ? 'facade' : 'caisson', face: 'facade', socle: 'facade', style: o.facade || 'lisse', sansDessus: true });
+    caisson(a, l, p, h, { poi: o.poi || 'barre', cols: [{ cases: o.cases || [{ t: 'p', h: 1, d: 1 }, { t: 'p', h: 1.5, d: 1 }] }], assise: 'socle', hp: 0.1, bois: o.cases && o.massif ? 'facade' : 'caisson', face: 'facade', socle: 'facade', style: o.facade || 'lisse', sansDessus: true, dedans: 'epicerie' });
   },
   /** Colonne four et micro-ondes, du sol au haut des meubles hauts. */
   colonneFours(a, { l, p, h }, o) {
     const k = (h - 0.1) / 2.232;
     const H = [0.502, 0.492, 0.593, 0.645];
     caisson(a, l, p, h, {
-      cols: [{ cases: [{ t: 'p', h: H[0], d: 1 }, o.cache ? { t: 'p', h: H[1], d: 1, centre: true } : { t: 'o', h: H[1] }, { t: 'o', h: H[2] }, { t: 'p', h: H[3], d: 1 }] }],
-      assise: 'socle', hp: 0.1, bois: 'facade', face: 'facade', socle: 'facade', style: o.facade || 'lisse', sansDessus: true, poi: o.poi || 'barre'
+      cols: [{ cases: [{ t: 'p', h: H[0], d: 1 }, o.cache ? { t: 'p', h: H[1], d: 1, centre: true, bascule: 'haut', dedans: 'rien' } : { t: 'o', h: H[1] }, { t: 'o', h: H[2] }, { t: 'p', h: H[3], d: 1 }] }],
+      assise: 'socle', hp: 0.1, bois: 'facade', face: 'facade', socle: 'facade', style: o.facade || 'lisse', sansDessus: true, poi: o.poi || 'barre', dedans: 'cuisson'
     });
     const z = p / 2 - 0.02;
     const w = l - 0.006;
-    if (o.cache) { fourLisse(a, 0, 0.1 + H[3] * k + 0.002, z, w, H[2] * k - 0.004); return; }
+    if (o.cache) {
+      fourLisse(a, 0, 0.1 + H[3] * k + 0.002, z, w, H[2] * k - 0.004);
+      // le micro-ondes se referme avec la porte du meuble, qui le cache
+      const [libre, niche, i] = [a.ouverture, a.ouverture(1), a.mobiles.length];
+      a.ouverture = (q) => (q === i ? min(libre(q), niche) : libre(q));
+      microOndes(a, { x: 0, y: 0.1 + (H[3] + H[2]) * k + 0.01, w: l - 0.044, h: H[1] * k - 0.03, z0: -p / 2 + 0.014, z1: p / 2 - 0.028 }, niche > 0);
+      a.ouverture = libre;
+      return;
+    }
     // four
     const y0 = 0.1 + H[3] * k + 0.002;
     const hf = H[2] * k - 0.004;
-    a.boite('vitro', 0, y0, z + 0.01, w, hf, 0.022);
-    a.boite('noir', 0, y0 + 0.06, z + 0.022, w * 0.78, hf * 0.58, 0.002);
-    a.boite('inox', 0, y0 + hf * 0.8, z + 0.0215, w, 0.003, 0.002);
-    a.tige('inox', [-w * 0.4, y0 + hf * 0.75, z + 0.055], [w * 0.4, y0 + hf * 0.75, z + 0.055], 0.007);
+    const sf = hf * 0.8;
+    a.boite('vitro', 0, y0 + sf, z + 0.01, w, hf - sf, 0.022);
+    a.boite('inox', 0, y0 + sf, z + 0.0215, w, 0.003, 0.002);
+    const porte = a.mobile('bas', [0, y0 + 0.004, z], () => {
+      a.boite('vitro', 0, y0, z + 0.01, w, sf - 0.002, 0.022);
+      a.boite('noir', 0, y0 + 0.06, z + 0.022, w * 0.78, hf * 0.58, 0.002);
+      a.tige('inox', [-w * 0.4, y0 + hf * 0.75, z + 0.055], [w * 0.4, y0 + hf * 0.75, z + 0.055], 0.007);
+      for (const s of deuxCotes) a.tige('inox', [s * w * 0.37, y0 + hf * 0.75, z + 0.02], [s * w * 0.37, y0 + hf * 0.75, z + 0.055], 0.005);
+    });
+    if (porte) cavite(a, 0, y0 + 0.004, z - 0.002, w - 0.004, sf - 0.006);
     for (const s of deuxCotes) {
-      a.tige('inox', [s * w * 0.37, y0 + hf * 0.75, z + 0.02], [s * w * 0.37, y0 + hf * 0.75, z + 0.055], 0.005);
       a.tige('inox', [s * w * 0.27, y0 + hf * 0.9, z + 0.02], [s * w * 0.27, y0 + hf * 0.9, z + 0.042], 0.017, 0.015, 18);
     }
     a.boite('lumiere', 0, y0 + hf * 0.885, z + 0.0215, 0.05, 0.012, 0.001);
@@ -630,9 +888,18 @@ export const FABRIQUE = {
     const hm = H[1] * k;
     a.boite('facade', 0, y1 + 0.002, z + 0.01, w, 0.045, 0.02);
     a.boite('facade', 0, y1 + hm - 0.047, z + 0.01, w, 0.045, 0.02);
-    a.boite('vitro', 0, y1 + 0.049, z + 0.01, w, hm - 0.098, 0.022);
-    a.boite('noir', -w * 0.09, y1 + 0.085, z + 0.022, w * 0.66, hm - 0.17, 0.002);
-    a.boite('inox', w * 0.27, y1 + 0.085, z + 0.032, 0.008, hm - 0.17, 0.012);
+    const wp = w * 0.79;
+    a.boite('vitro', wp / 2, y1 + 0.049, z + 0.01, w - wp - 0.002, hm - 0.098, 0.022);
+    const micro = a.mobile('gauche', [-w / 2, y1 + 0.049, z + 0.02], () => {
+      a.boite('vitro', -w / 2 + wp / 2, y1 + 0.049, z + 0.01, wp - 0.002, hm - 0.098, 0.022);
+      a.boite('noir', -w * 0.09, y1 + 0.085, z + 0.022, w * 0.66, hm - 0.17, 0.002);
+      a.boite('inox', w * 0.27, y1 + 0.085, z + 0.032, 0.008, hm - 0.17, 0.012);
+    });
+    if (micro) {
+      bacOuvert(a, 'i-blanc', -w / 2 + wp / 2, y1 + 0.052, z - 0.36, z - 0.002, wp - 0.01, hm - 0.104, 0.025);
+      a.cyl('i-verre', -w / 2 + wp / 2, y1 + 0.085, z - 0.18, 0.13, 0.135, 0.008, 28);
+      a.boite('i-lueur', -w / 2 + wp - 0.036, y1 + hm * 0.6, z - 0.18, 0.004, 0.04, 0.05);
+    }
     a.tige('inox', [w * 0.38, y1 + hm * 0.42, z + 0.02], [w * 0.38, y1 + hm * 0.42, z + 0.036], 0.017, 0.015, 18);
     a.boite('lumiere', w * 0.38, y1 + hm * 0.66, z + 0.0215, 0.045, 0.012, 0.001);
   },
@@ -701,7 +968,7 @@ export const FABRIQUE = {
     const n = max(1, round(long / 1.2));
     const cases = [{ t: 't', h: 1 }, { t: 't', h: 1.5 }, { t: 't', h: 1.5 }];
     const xc = s * (l / 2 - fil - long / 2);
-    a.dans(xc, 0, zc, 0, () => caisson(a, long, pc, y, { cols: Array.from({ length: n }, () => ({ cases })), assise: 'socle', hp: 0.1, bois: 'facade', face: 'facade', socle: 'facade', style: o.facade || 'lisse', sansDessus: true, poi: o.poi || 'barre' }));
+    a.dans(xc, 0, zc, 0, () => caisson(a, long, pc, y, { cols: Array.from({ length: n }, () => ({ cases })), assise: 'socle', hp: 0.1, bois: 'facade', face: 'facade', socle: 'facade', style: o.facade || 'lisse', sansDessus: true, poi: o.poi || 'barre', dedans: 'cuisson' }));
     a.boite('facade', s * (l / 2 - fil / 2), 0, zc - 0.004, fil, y, pc - 0.008);
     a.boite('facade', s * (l / 2 - fil - long - 0.008), 0, zc, 0.016, y, pc);
     const zd = p / 2 - avant - pc; // dos des caissons
@@ -723,24 +990,49 @@ export const FABRIQUE = {
   frigo(a, { l, p, h }, o) {
     const r = o.retro ? 0.06 : 0.012;
     a.boite('noir', 0, 0, -0.02, l - 0.04, 0.05, p - 0.08);
-    a.coussin('carrosserie', 0, 0.03, -0.03, l, h - 0.03, p - 0.06, r);
     const portes = o.americain ? [[-l / 4, 0.62, l / 2, h - 0.64], [l / 4, 0.62, l / 2, h - 0.64], [0, 0.05, l, 0.55]] : [[0, 0.7, l, h - 0.72], [0, 0.05, l, 0.63]];
-    portes.forEach(([x, y, w, k], i) => {
-      a.coussin('carrosserie', x, y, p / 2 - 0.035, w - 0.008, k, 0.06, r);
-      if (o.americain && i === 2) a.boite('metal', 0, y + k - 0.09, p / 2 + 0.01, l * 0.7, 0.018, 0.018);
-      else a.boite('metal', o.americain ? (i ? 0.05 : -0.05) : l / 2 - 0.07, i && !o.americain ? y + k - 0.34 : y + 0.12, p / 2 + 0.012, 0.018, 0.3, 0.018);
+    const degres = portes.map(([x, y, w, k], i) => {
+      const type = o.americain ? ['gauche', 'droite', 'tiroir'][i] : 'gauche';
+      return a.mobile(type, [type === 'droite' ? x + w / 2 : x - w / 2, y, p / 2 - 0.005], (d) => {
+        a.coussin('carrosserie', x, y, p / 2 - 0.035, w - 0.008, k, 0.06, r);
+        if (o.americain && i === 2) a.boite('metal', 0, y + k - 0.09, p / 2 + 0.01, l * 0.7, 0.018, 0.018);
+        else a.boite('metal', o.americain ? (i ? 0.05 : -0.05) : l / 2 - 0.07, i && !o.americain ? y + k - 0.34 : y + 0.12, p / 2 + 0.012, 0.018, 0.3, 0.018);
+        if (d && type === 'tiroir') boiteTiroir(a, 'i-blanc', x, y + 0.03, p / 2 - 0.066, w - 0.1, k - 0.2, p - 0.2, 'cuisson');
+        else if (d && (o.americain || !i)) balconnets(a, x, y + 0.03, p / 2 - 0.066, w - 0.03, k - 0.06);
+      }, p * 0.6);
     });
+    if (!degres.some((d) => d)) a.coussin('carrosserie', 0, 0.03, -0.03, l, h - 0.03, p - 0.06, r);
+    else {
+      const [z0, z1, e] = [-p / 2, p / 2 - 0.066, 0.035];
+      const sep = o.americain ? 0.6 : 0.68;
+      bacOuvert(a, 'carrosserie', 0, 0.03, z0, z1, l, h - 0.03, e);
+      a.boite('carrosserie', 0, sep - 0.02, (z0 + z1) / 2, l - 0.02, 0.04, z1 - z0);
+      if (o.americain) {
+        a.boite('carrosserie', 0, sep, (z0 + z1) / 2, 0.05, h - sep - 0.02, z1 - z0);
+        for (const i of [0, 1]) if (degres[i]) CONTENUS[i ? 'frigo' : 'congel'](a, { x: (i - 0.5) * (l / 2 - 0.005), y: sep + 0.022, w: l / 2 - 0.07, h: h - sep - 0.06, z0: z0 + e, z1 });
+      } else {
+        if (degres[0]) CONTENUS.frigo(a, { x: 0, y: sep + 0.022, w: l - 2 * e, h: h - sep - 0.06, z0: z0 + e, z1 });
+        if (degres[1]) CONTENUS.congel(a, { x: 0, y: 0.066, w: l - 2 * e, h: sep - 0.09, z0: z0 + e, z1 });
+      }
+    }
   },
   piano(a, { l, p, h }) {
     a.boite('noir', 0, 0, -0.02, l - 0.04, 0.09, p - 0.08);
-    a.boite('carrosserie', 0, 0.09, -0.01, l, h - 0.11, p - 0.03);
+    const [b0, b1] = [0.17, h - 0.19]; // hauteur des fours
+    a.boite('carrosserie', 0, 0.09, -0.01, l, b0 - 0.09, p - 0.03);
+    a.boite('carrosserie', 0, b1, -0.01, l, h - 0.02 - b1, p - 0.03);
     a.boite('noir', 0, h - 0.02, 0, l, 0.014, p);
     const n = l > 0.8 ? 2 : 1;
     rangee(n, (i) => {
       const w = l / n;
       const x = -l / 2 + w * (i + 0.5);
-      a.boite('ecran', x, 0.24, p / 2 - 0.025, w - 0.1, 0.36, 0.01);
-      a.tige('metal', [x - w / 2 + 0.07, h - 0.24, p / 2 + 0.02], [x + w / 2 - 0.07, h - 0.24, p / 2 + 0.02], 0.009);
+      const ouvre = a.mobile('bas', [x, b0 + 0.004, p / 2 - 0.025], () => {
+        a.boite('carrosserie', x, b0 + 0.004, p / 2 - 0.017, w - 0.012, b1 - b0 - 0.008, 0.016);
+        a.boite('ecran', x, b0 + 0.06, p / 2 - 0.009, w - 0.1, (b1 - b0) * 0.62, 0.002);
+        a.tige('metal', [x - w / 2 + 0.07, b1 - 0.05, p / 2 + 0.02], [x + w / 2 - 0.07, b1 - 0.05, p / 2 + 0.02], 0.009);
+        for (const s of deuxCotes) a.tige('metal', [x + s * (w / 2 - 0.09), b1 - 0.05, p / 2 - 0.01], [x + s * (w / 2 - 0.09), b1 - 0.05, p / 2 + 0.02], 0.006);
+      });
+      if (ouvre) { bacOuvert(a, 'carrosserie', x, b0, -p / 2 + 0.005, p / 2 - 0.025, w, b1 - b0, 0.02); cavite(a, x, b0 + 0.02, p / 2 - 0.027, w - 0.04, b1 - b0 - 0.04, p - 0.09); } else a.boite('carrosserie', x, b0, -0.01, w, b1 - b0, p - 0.03);
     });
     rangee(round(l / 0.13), (i) => a.cyl('metal', -l / 2 + 0.09 + i * 0.125, h - 0.12, p / 2 - 0.01, 0.017, 0.017, 0.03, 12, false, PI / 2));
     rangee(l > 0.8 ? 5 : 4, (i) => {
@@ -766,7 +1058,7 @@ export const FABRIQUE = {
     const pc = o.snack ? min(p - 0.3, 0.65) : p - 0.04;
     const zc = -p / 2 + 0.02 + pc / 2;
     const n = max(1, round(l / 0.6));
-    a.dans(0, 0, zc, o.snack ? PI : 0, () => caisson(a, l - 0.06, pc, h - 0.04, { cols: Array.from({ length: n }, (_, i) => ({ cases: i % 2 ? [{ t: 't' }, { t: 't' }, { t: 't' }] : [{ t: 'p', d: 1 }] })), assise: 'socle', hp: 0.1, bois: 'facade', face: 'facade', socle: 'facade', style: o.facade || 'lisse', sansDessus: true, poi: o.poi || 'barre' }));
+    a.dans(0, 0, zc, o.snack ? PI : 0, () => caisson(a, l - 0.06, pc, h - 0.04, { cols: Array.from({ length: n }, (_, i) => ({ cases: i % 2 ? [{ t: 't' }, { t: 't' }, { t: 't' }] : [{ t: 'p', d: 1 }] })), assise: 'socle', hp: 0.1, bois: 'facade', face: 'facade', socle: 'facade', style: o.facade || 'lisse', sansDessus: true, poi: o.poi || 'barre', dedans: 'cuisson' }));
     a.boite('plan', 0, h - 0.04, 0, l, 0.04, p);
     if (o.snack) for (const s of deuxCotes) a.boite('plan', s * (l / 2 - 0.02), 0, 0, 0.04, h - 0.04, p);
   },
@@ -887,7 +1179,7 @@ export const FABRIQUE = {
     const cadre = o.cadre || (tete === 'tissu' ? 'tissu' : 'bois');
     if (o.coffre) a.coussin(cadre, 0, 0.02, zc, lm + 0.03, m, L, 0.02);
     else { a.coussin(cadre, 0, 0.13, zc, lm + 0.03, m - 0.12, L, 0.02); pieds(a, 'bois', lm, L, 0.14, { retrait: 0.1, r: 0.025 }); }
-    if (o.tiroirs) for (const s of deuxCotes) a.dans(s * (lm / 2 + 0.016), 0, zc, s * PI / 2, () => rangee(2, (i) => { facade(a, 'bois', (i - 0.5) * (L * 0.46), 0.05, -0.012, L * 0.45, m - 0.08); }));
+    if (o.tiroirs) for (const s of deuxCotes) a.dans(s * (lm / 2 + 0.016), 0, zc, s * PI / 2, () => rangee(2, (i) => { const x = (i - 0.5) * (L * 0.46); a.mobile('tiroir', [x, 0, 0], (d) => { facade(a, 'bois', x, 0.05, -0.012, L * 0.45, m - 0.08); if (d) boiteTiroir(a, 'bois', x, 0.065, -0.012, L * 0.42, m - 0.13, 0.5, 'linge'); }, 0.42); }));
     const zt = -p / 2 + pt / 2;
     const ht = o.baldaquin ? 1.05 : h;
     if (tete === 'tissu') {
@@ -933,8 +1225,14 @@ export const FABRIQUE = {
     if (o.coulissante) {
       caisson(a, l, p - 0.04, h, { cols: [{ cases: [{ t: 'o', n: 2 }] }], assise: 'socle', hp: 0.05 });
       const n = max(2, round(l / 0.9));
-      rangee(n, (i) => a.boite(o.miroir && i === n - 1 ? 'miroir' : 'facade', -l / 2 + (l / n) * (i + 0.5), 0.05, p / 2 - (i % 2 ? 0.012 : 0.034), l / n + 0.015, h - 0.08, 0.018));
-      rangee(n, (i) => a.boite('metal', -l / 2 + (l / n) * (i + (i % 2 ? 0.05 : 0.95)), 0.85, p / 2 - (i % 2 ? 0.002 : 0.024), 0.014, 0.3, 0.004));
+      let grand = 0;
+      rangee(n, (i) => {
+        grand = max(grand, a.mobile('coulisse', [0, 0, 0], () => {
+          a.boite(o.miroir && i === n - 1 ? 'miroir' : 'facade', -l / 2 + (l / n) * (i + 0.5), 0.05, p / 2 - (i % 2 ? 0.012 : 0.034), l / n + 0.015, h - 0.08, 0.018);
+          a.boite('metal', -l / 2 + (l / n) * (i + (i % 2 ? 0.05 : 0.95)), 0.85, p / 2 - (i % 2 ? 0.002 : 0.024), 0.014, 0.3, 0.004);
+        }, ((i < n - 1 && i % 2 === 0 ? 1 : -1) * l * 0.94) / n));
+      });
+      if (grand) rangee(n, (i) => etages(a, { x: -l / 2 + (l / n) * (i + 0.5), y: 0.075, w: (l / n) * 0.86, h: h - 0.1, z0: -p / 2 + 0.03, z1: p / 2 - 0.08 }, 'bois', h / 3, (y, k, hh) => { if (k === i % 2) CONTENUS.divers(a, { x: -l / 2 + (l / n) * (i + 0.5), y, w: (l / n) * 0.8, h: min(hh, 0.33), z0: -p / 2 + 0.04, z1: p / 2 - 0.09 }, 'bois'); else linge(a, -l / 2 + (l / n) * (i + 0.5), y, 0, min(0.42, (l / n) * 0.6), 5, i + k); }));
       return;
     }
     if (o.dressing) {
@@ -951,7 +1249,7 @@ export const FABRIQUE = {
       return;
     }
     const n = max(1, round(l / 0.9));
-    caisson(a, l, p, h, { cols: Array.from({ length: n }, () => ({ cases: o.tiroir ? [{ t: 'p', h: 1.6 }, { t: 't', h: 0.32 }] : [{ t: 'p' }] })), assise: o.assise || 'socle', hp: o.assise === 'pieds' ? 0.14 : 0.06, style: o.facade || 'lisse', face: 'facade', poi: o.poi || 'barre', pied: 'bois' });
+    caisson(a, l, p, h, { cols: Array.from({ length: n }, () => ({ cases: o.tiroir ? [{ t: 'p', h: 1.6 }, { t: 't', h: 0.32 }] : [{ t: 'p' }] })), assise: o.assise || 'socle', hp: o.assise === 'pieds' ? 0.14 : 0.06, style: o.facade || 'lisse', face: 'facade', poi: o.poi || 'barre', pied: 'bois', dedans: 'linge' });
   },
   portant(a, { l, p, h }) {
     for (const s of deuxCotes) {
@@ -977,7 +1275,7 @@ export const FABRIQUE = {
     const e = 0.05;
     const ht = o.posee ? h - 0.13 : h;
     const y0 = max(0.02, ht - (o.hm || 0.5));
-    a.dans(0, y0, 0, 0, () => caisson(a, l, p, ht - y0 - e, { cols: Array.from({ length: n > 1 ? n : (l > 0.9 ? 2 : 1) }, () => ({ cases: Array.from({ length: o.tiroirs || 2 }, () => ({ t: 't', poi: 'aucune' })) })), assise: 'suspendu', style: o.facade || 'lisse', face: 'facade', bois: 'facade', sansDessus: true, sansHaut: !o.posee }));
+    a.dans(0, y0, 0, 0, () => caisson(a, l, p, ht - y0 - e, { cols: Array.from({ length: n > 1 ? n : (l > 0.9 ? 2 : 1) }, () => ({ cases: Array.from({ length: o.tiroirs || 2 }, () => ({ t: 't', poi: 'aucune' })) })), assise: 'suspendu', style: o.facade || 'lisse', face: 'facade', bois: 'facade', sansDessus: true, sansHaut: !o.posee, dedans: 'linge' }));
     const trous = [];
     const w = min(0.48, l / n - 0.14);
     rangee(n, (i) => trous.push({ x: -l / 2 + (l / n) * (i + 0.5), z: 0.03, l: w, p: min(p - 0.17, 0.32) }));
@@ -995,7 +1293,8 @@ export const FABRIQUE = {
     if (n === 1 && o.serviette) { a.tige('metal', [l / 2 + 0.03, ht - 0.12, -p * 0.3], [l / 2 + 0.03, ht - 0.12, p * 0.3], 0.007); a.coussin('coussin', l / 2 + 0.03, ht - 0.5, 0, 0.03, 0.39, 0.28, 0.012); }
   },
   laveMains(a, { l, p, h }) {
-    a.boite('facade', 0, h - 0.62, 0, l - 0.02, 0.5, p - 0.02);
+    const ouvre = a.mobile('gauche', [-l / 2 + 0.01, h - 0.62, p / 2 - 0.002], () => a.boite('facade', 0, h - 0.618, p / 2 - 0.01, l - 0.024, 0.494, 0.016));
+    if (ouvre) { bacOuvert(a, 'facade', 0, h - 0.62, -p / 2 + 0.01, p / 2 - 0.02, l - 0.02, 0.5, 0.014); CONTENUS.linge(a, { x: 0, y: h - 0.604, w: l - 0.06, h: 0.32, z0: -p / 2 + 0.03, z1: p / 2 - 0.03 }, 'facade'); } else a.boite('facade', 0, h - 0.62, -0.01, l - 0.02, 0.5, p - 0.04);
     planPerce(a, 'ceramique', l, p, h - 0.12, 0.12, [{ x: -0.03, z: 0.01, l: l * 0.6, p: p - 0.09 }]);
     bac(a, 'ceramique', -0.03, h - 0.001, 0.01, l * 0.6, p - 0.09, 0.1);
     robinet(a, l / 2 - 0.06, h, 0, 0.15, 0.01);
@@ -1078,8 +1377,17 @@ export const FABRIQUE = {
   laveLinge(a, { l, p, h }, o) {
     a.coussin('carrosserie', 0, 0, 0, l, h, p - 0.03, 0.012);
     const [y, z] = [h * 0.47, p / 2 - 0.012];
-    a.tore('metal', 0, y, z, 0.185, 0.022, 0, 32);
-    a.cyl('ecran', 0, y - 0.008, z, 0.17, 0.17, 0.016, 32, false, PI / 2);
+    const ouvre = a.mobile('gauche', [-0.2, y, z + 0.012], () => {
+      a.tore('metal', 0, y, z, 0.185, 0.022, 0, 32);
+      a.cyl('ecran', 0, y - 0.008, z, 0.17, 0.17, 0.016, 32, false, PI / 2);
+    });
+    if (ouvre) {
+      // tambour : cercles de plus en plus sombres, puis un peu de linge
+      const f = (p - 0.03) / 2;
+      a.tore('i-gris', 0, y, f + 0.004, 0.172, 0.012, 0, 32);
+      [[0.17, 'i-inox'], [0.135, 'i-gris'], [0.115, 'i-fumee'], [0.095, 'i-noir']].forEach(([r, lot], i) => a.cyl(lot, 0, y - 0.001 + i * 0.004, f + 0.001 + i * 0.0015, r, r, 0.002, 30, false, PI / 2));
+      rangee(4, (i) => a.boule(TEINTES[i], -0.07 + i * 0.045, y - 0.095 + (i % 2) * 0.02, f + 0.01, 0.045, 0.035, 0.03, 10));
+    }
     a.boite('noir', l * 0.12, h - 0.1, p / 2 - 0.014, 0.16, 0.05, 0.004);
     a.cyl('metal', -l * 0.14, h - 0.085, z, 0.026, 0.026, 0.025, 20, false, PI / 2);
     if (o.duo) a.dans(0, h, 0, 0, () => FABRIQUE.laveLinge(a, { l, p, h }, {}));
@@ -1418,10 +1726,25 @@ export const FABRIQUE = {
     const r = min(p * 0.72, 0.3);
     const y0 = o.suspendu ? 0 : 0.05;
     if (!o.suspendu) a.plaque('facade', contourAvant(l - 0.08, p - 0.05, r * 0.8), 0, 0.05, 0);
-    a.plaque('facade', contourAvant(l - 0.012, p - 0.006, r), y0, h - y0 - 0.028, 0);
     a.plaque('bois', contourAvant(l, p, r), h - 0.028, 0.028);
     const n = max(2, round((l - 2 * r) / 0.45));
-    rangee(n + 1, (i) => a.boite('noir', -l / 2 + r + ((l - 2 * r) * i) / n, y0 + 0.012, p / 2 - 0.0035, 0.003, h - y0 - 0.05, 0.003));
+    const w = (l - 2 * r) / n;
+    const hc = h - y0 - 0.028;
+    const degres = Array.from({ length: n }, (_, i) => {
+      const x = -l / 2 + r + w * (i + 0.5);
+      return a.mobile(i % 2 ? 'droite' : 'gauche', [x + (i % 2 ? 1 : -1) * (w / 2), y0, p / 2 - 0.002], () => a.boite('facade', x, y0 + 0.004, p / 2 - 0.009, w - 0.004, hc - 0.008, 0.014));
+    });
+    if (!degres.some((d) => d)) a.plaque('facade', contourAvant(l - 0.012, p - 0.006, r), y0, hc, 0);
+    else {
+      for (const s of deuxCotes) a.dans(s * (l / 2 - r / 2 - 0.003), 0, 0, 0, () => a.plaque('facade', contourAvant(r - 0.006, p - 0.006, r - 0.008, s < 0, s > 0), y0, hc, 0));
+      rangee(n, (i) => {
+        const x = -l / 2 + r + w * (i + 0.5);
+        if (!degres[i]) { a.boite('facade', x, y0, -0.01, w, hc, p - 0.02); return; }
+        bacOuvert(a, 'facade', x, y0, -p / 2 + 0.003, p / 2 - 0.018, w, hc, 0.014);
+        CONTENUS.divers(a, { x, y: y0 + 0.016, w: w - 0.04, h: hc - 0.034, z0: -p / 2 + 0.02, z1: p / 2 - 0.03 }, 'facade');
+      });
+    }
+    rangee(n + 1, (i) => a.boite('noir', -l / 2 + r + w * i, y0 + 0.012, p / 2 - 0.0125, 0.003, h - y0 - 0.05, 0.02));
   },
   nicheArche(a, { l, p, h }, o) {
     const e = 0.035;
@@ -1469,7 +1792,7 @@ export const FABRIQUE = {
     const pc = o.bar ? p - 0.32 : p - 0.04;
     const zc = o.bar ? -p / 2 + 0.02 + pc / 2 : 0;
     const n = max(2, round(l / 0.6));
-    a.dans(0, 0, zc, o.bar ? PI : 0, () => caisson(a, l - 2 * e, pc, h - e, { cols: Array.from({ length: n }, () => ({ cases: [{ t: 'p', d: 1 }] })), assise: 'socle', hp: 0.08, bois: 'facade', face: 'facade', socle: 'facade', style: o.facade || 'lisse', poi: 'aucune', sansDessus: true, sansHaut: Boolean(o.evier) }));
+    a.dans(0, 0, zc, o.bar ? PI : 0, () => caisson(a, l - 2 * e, pc, h - e, { cols: Array.from({ length: n }, () => ({ cases: [{ t: 'p', d: 1 }] })), assise: 'socle', hp: 0.08, bois: 'facade', face: 'facade', socle: 'facade', style: o.facade || 'lisse', poi: 'aucune', sansDessus: true, sansHaut: Boolean(o.evier), dedans: 'cuisson' }));
     for (const s of deuxCotes) a.boite('plan', s * (l / 2 - e / 2), 0, 0, e, h - e, p);
     if (o.evier) {
       const t = { x: l * 0.2, z: 0, l: 0.5, p: min(0.4, p - 0.3) };
@@ -1547,7 +1870,7 @@ export const FABRIQUE = {
   buanderie(a, { l, p, h }) {
     a.boite('plan', 0, h - 0.04, 0, l, 0.04, p);
     const n = max(2, round(l / 0.45));
-    a.dans(0, h - 0.04 - 0.24, 0, 0, () => caisson(a, l, p - 0.02, 0.24, { cols: Array.from({ length: max(1, round(l / 0.8)) }, () => ({ cases: [{ t: 't' }] })), assise: 'suspendu', bois: 'facade', face: 'facade', poi: 'aucune', style: 'gorge', sansDessus: true }));
+    a.dans(0, h - 0.04 - 0.24, 0, 0, () => caisson(a, l, p - 0.02, 0.24, { cols: Array.from({ length: max(1, round(l / 0.8)) }, () => ({ cases: [{ t: 't' }] })), assise: 'suspendu', bois: 'facade', face: 'facade', poi: 'aucune', style: 'gorge', sansDessus: true, dedans: 'linge' }));
     for (const s of deuxCotes) a.boite('facade', s * (l / 2 - 0.012), 0, -0.01, 0.024, h - 0.28, p - 0.02);
     a.boite('facade', 0, 0, -0.01, l - 0.05, 0.08, p - 0.02);
     a.boite('facade', 0, 0.08, -p / 2 + 0.006, l - 0.05, h - 0.36, 0.012);
@@ -1560,15 +1883,29 @@ export const FABRIQUE = {
     if (o.garni) rangee(5, (i) => cintre(a, -l * 0.3 + i * l * 0.12, y, h * [0.7, 0.62, 0.74, 0.58, 0.68][i] - 0.08, ['livre2', 'livre1', 'livre2', 'livre3', 'livre2'][i]));
   },
   placardMesure(a, { l, p, h }, o) {
-    a.boite('facade', 0, 0, -0.012, l, h, p - 0.024);
-    a.boite('noir', 0, 0, p / 2 - 0.026, l - 0.01, 0.05, 0.004);
+    a.boite('noir', 0, 0, p / 2 - 0.0235, l - 0.01, 0.05, 0.004);
     const n = max(2, round(l / 0.45));
     const w = l / n;
-    rangee(n, (i) => {
+    const degres = Array.from({ length: n }, (_, i) => {
       const x = -l / 2 + w * (i + 0.5);
+      const type = i % 2 ? 'droite' : 'gauche';
+      return a.mobile(type, [x + (i % 2 ? 1 : -1) * (w / 2), 0, p / 2 - 0.002], () => {
       if (o.lames) { const m = max(2, round(w / 0.11)); rangee(m, (q) => a.boite('facade', x - w / 2 + 0.002 + ((w - 0.004) / m) * (q + 0.5), 0.055, p / 2 - 0.012, (w - 0.004) / m - 0.004, h - 0.06, 0.02)); } else a.boite('facade', x, 0.055, p / 2 - 0.012, w - 0.004, h - 0.06, 0.02);
       if (!o.lames) a.boite('metal', x + (i % 2 ? -1 : 1) * (w / 2 - 0.022), h * 0.3, p / 2 + 0.004, 0.014, h * 0.42, 0.014);
+      });
     });
+    if (!degres.some((d) => d)) a.boite('facade', 0, 0, -0.012, l, h, p - 0.024);
+    else {
+      bacOuvert(a, 'facade', 0, 0.05, -p / 2, p / 2 - 0.024, l, h - 0.05, 0.02);
+      a.boite('facade', 0, 0, -0.03, l, 0.05, p - 0.06);
+      // un compartiment par paire de portes
+      for (let i = 0; i < n; i += 2) {
+        const large = i + 1 < n ? 2 : 1;
+        const x = -l / 2 + w * (i + large / 2);
+        if (i) a.boite('facade', x - (w * large) / 2, 0.05, -0.012, 0.02, h - 0.06, p - 0.03);
+        if (degres[i] || degres[i + 1]) CONTENUS[(i / 2) % 2 ? 'divers' : 'linge'](a, { x, y: 0.072, w: w * large - 0.05, h: h - 0.1, z0: -p / 2 + 0.03, z1: p / 2 - 0.04 }, 'facade');
+      }
+    }
   },
   biblioLed(a, { l, p, h }) {
     const c = max(1, round(l / 0.7));
@@ -1672,8 +2009,14 @@ function cuvette(a, pts, z0, etages) {
 }
 /** Four tout en verre : afficheur en haut, hublot éclairé et ses grilles. */
 function fourLisse(a, x, y, z, l, h) {
-  a.boite('vitro', x, y, z + 0.01, l, h, 0.022);
+  const s = h * 0.82; // le bandeau du haut reste fixe
+  a.boite('vitro', x, y + s, z + 0.01, l, h - s, 0.022);
   a.boite('lumiere', x, y + h * 0.89, z + 0.0212, 0.045, 0.01, 0.001);
+  const ouvre = a.mobile('bas', [x, y + 0.004, z], () => porteFour(a, x, y, z, l, h, s));
+  if (ouvre) cavite(a, x, y + 0.004, z - 0.002, l - 0.01, s - 0.006);
+}
+function porteFour(a, x, y, z, l, h, s) {
+  a.boite('vitro', x, y, z + 0.01, l, s - 0.002, 0.022);
   const [w, k, b] = [l * 0.62, h * 0.4, y + h * 0.2];
   a.boite('noir', x, b, z + 0.0214, w, k, 0.001);
   a.boite('lumiere', x, b + k - 0.012, z + 0.022, w * 0.9, 0.004, 0.001);
@@ -1683,11 +2026,16 @@ function fourLisse(a, x, y, z, l, h) {
   }
 }
 function four(a, x, y, z, l, h, micro = false) {
-  a.boite('vitro', x, y, z, l, h, 0.02);
+  const s = micro ? 0 : 0.105;
+  if (s) a.boite('vitro', x, y + h - s, z, l, s, 0.02);
   a.boite('metal', x, y + h - (micro ? 0.05 : 0.1), z + 0.012, l, micro ? 0.004 : 0.006, 0.004);
-  a.tige('metal', [x - l * 0.4, y + h - (micro ? 0.08 : 0.14), z + 0.035], [x + l * 0.4, y + h - (micro ? 0.08 : 0.14), z + 0.035], 0.007);
+  const ouvre = a.mobile('bas', [x, y + 0.004, z - 0.01], () => {
+    a.boite('vitro', x, y, z, l, h - s - 0.002, 0.02);
+    a.tige('metal', [x - l * 0.4, y + h - (micro ? 0.08 : 0.14), z + 0.035], [x + l * 0.4, y + h - (micro ? 0.08 : 0.14), z + 0.035], 0.007);
+  });
+  if (ouvre) cavite(a, x, y + 0.004, z - 0.012, l - 0.006, h - s - 0.006);
 }
-function panier(a, x, y, z, l, p, h) {
+export function panier(a, x, y, z, l, p, h) {
   a.boite('fibre', x, y, z, l, 0.01, p);
   for (const s of deuxCotes) { a.boite('fibre', x, y, z + s * (p / 2 - 0.006), l, h, 0.012); a.boite('fibre', x + s * (l / 2 - 0.006), y, z, 0.012, h, p); }
 }
@@ -1707,7 +2055,7 @@ function garnir(a, i, y, l, z, sobre = false) {
   const k = i % 4;
   if (k === 0) { livres(a, -l / 2 + 0.05, y, z, min(l * 0.42, 0.4), 0.22, i + 2); if (l > 0.6) vasePetit(a, l * 0.26, y, z); } else if (k === 1) { a.dans(-l * 0.28, y, z, 0, () => { pot(a, 0.06, 0.1); PLANTES.retombante(a, 0.24, 0.1, 0, 0.09, 0, sobre ? 0.22 : 0.16); }); if (l > 0.6) livres(a, l * 0.08, y, z, min(l * 0.3, 0.3), 0.2, i + 5); } else if (k === 2) { panier(a, l > 0.6 ? -l * 0.2 : 0, y, z, min(0.32, l * 0.7), 0.2, 0.16); if (l > 0.6) vasePetit(a, l * 0.22, y, z); } else { vasePetit(a, -l * 0.24, y, z); a.boite('livre2', l * 0.12, y, z, 0.24, 0.025, 0.17); a.boite('livre3', l * 0.12, y + 0.026, z, 0.21, 0.022, 0.15); }
 }
-function vasePetit(a, x, y, z) { a.tour('pot', [[0.03, 0], [0.055, 0.05], [0.05, 0.1], [0.022, 0.15], [0.028, 0.17]], x, y, z, 18); }
+export function vasePetit(a, x, y, z) { a.tour('pot', [[0.03, 0], [0.055, 0.05], [0.05, 0.1], [0.022, 0.15], [0.028, 0.17]], x, y, z, 18); }
 
 /** Œuvres abstraites originales : formes simples en aplats. */
 function oeuvre(a, nom, l, h) {

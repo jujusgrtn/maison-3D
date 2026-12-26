@@ -1,7 +1,7 @@
 /* Pose des meubles : murs, voisins, hauteur, recherche d'une place libre.
    La position d'un meuble est mesurée depuis le coin haut gauche de sa pièce. */
-import { modele } from './catalogue.js?v=14';
-import { brut, foyer, horizontal, ligne, net, resoudre, tremies } from './plan.js?v=14';
+import { modele } from './catalogue.js?v=17';
+import { brut, foyer, horizontal, ligne, net, resoudre, tremies } from './plan.js?v=17';
 
 const RAD = Math.PI / 180;
 export const ROT = { N: 0, S: 180, O: 90, E: -90 };
@@ -348,9 +348,43 @@ function associer(projet, niveau, m) {
 }
 
 /** Cherche une bonne place dans la pièce pour un nouveau meuble. */
+/** Dans un placard : au fond, face aux portes, à la première place libre. */
+function placerPlacard(projet, niveau, m, piece) {
+  const porte = niveau.ouvertures.map((o) => resoudre(projet, niveau, o))
+    .find((t) => t && (t.piece === piece || t.voisin === piece) && ['placard', 'porte'].includes(t.ouverture.type));
+  if (!porte) return false;
+  const avant = COTES.find((c) => horizontal(c) === porte.horiz && Math.abs(ligne(projet, piece, c).c - porte.c) < 0.02);
+  const fond = { N: 'S', S: 'N', E: 'O', O: 'E' }[avant];
+  const r = net(projet, piece);
+  const [a0, a1] = horizontal(fond) ? [r.x0, r.x1] : [r.y0, r.y1];
+  const za = interval(projet, niveau, m);
+  const autres = niveau.meubles.filter((v) => v.id !== m.id && v.piece === piece.id && ['sol', 'mur'].includes(modele(v.modele).pose) && !modele(v.modele).tapis);
+  for (let a = a0 + m.dim[0] / 2; a <= a1 - m.dim[0] / 2 + 0.011; a += 0.01) {
+    plaquer(projet, niveau, m, fond, a);
+    const q = rectangle(projet, niveau, m);
+    if (!autres.some((v) => { const zb = interval(projet, niveau, v); return Math.min(za[1], zb[1]) - Math.max(za[0], zb[0]) > 0.01 && aire2(q, rectangle(projet, niveau, v)) > 0.002; })) return true;
+  }
+  plaquer(projet, niveau, m, fond, (a0 + a1) / 2);
+  return true;
+}
+const aire2 = (a, b) => Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) * Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
+
+/** Adapte un élément à la taille du placard où on l'ajoute. */
+export function ajusterPlacard(projet, niveau, m) {
+  const mod = modele(m.modele);
+  const r = net(projet, pieceDe(niveau, m));
+  const porte = niveau.ouvertures.map((o) => resoudre(projet, niveau, o)).find((t) => t && (t.piece.id === m.piece || (t.voisin && t.voisin.id === m.piece)));
+  const [l, p] = !porte || porte.horiz ? [r.x1 - r.x0, r.y1 - r.y0] : [r.y1 - r.y0, r.x1 - r.x0];
+  const rond = (v) => Math.floor(v * 1000) / 1000;
+  m.dim[0] = rond(mod.placard === true ? l - 0.01 : Math.min(m.dim[0], l - 0.01));
+  m.dim[1] = rond(Math.min(m.dim[1], p - 0.03));
+  m.dim[2] = Math.min(m.dim[2], rond(niveau.hauteur - 0.03));
+}
+
 export function placer(projet, niveau, m) {
   const mod = modele(m.modele);
   const piece = pieceDe(niveau, m);
+  if (piece.type === 'placard' && (mod.pose === 'mur' || mod.pose === 'sol') && placerPlacard(projet, niveau, m, piece)) return;
   const r = net(projet, piece);
   const [cx, cy] = [(r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2];
   if (mod.rideau) {

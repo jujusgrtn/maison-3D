@@ -26,7 +26,10 @@ Les plans de la vraie maison sont dans un fichier à part, que ma sœur garde et
 - **Voir la maison** du dessus, en 3D ou en visite pièce par pièce, de jour ou le soir avec les lampes allumées.
 - **Modifier le plan :** taille des pièces, hauteur sous plafond, portes et fenêtres.
 - **Choisir les finitions** de chaque pièce : peinture, papier peint, lambris, carrelage, parquet, béton, moquette, plinthes, portes, poignées, robinetterie, façades, poignées de placard et plans de travail. Les fenêtres peuvent être à battants, coulissantes ou à galandage, et s'ouvrir d'un geste. Une porte, une fenêtre ou la cheminée se règlent aussi en les touchant. La taille des carreaux se règle au centimètre. Dix ambiances toutes prêtes servent de point de départ.
-- **Meubler** avec une sélection de 318 modèles dans le style de ses inspirations, dont on peut changer la taille, la couleur et la matière. Ce ne sont pas des meubles de marque : on leur donne les dimensions de ceux repérés en magasin.
+- **Meubler** avec une sélection de plus de 400 modèles dans le style de ses inspirations, dont on peut changer la taille, la couleur et la matière. Ce ne sont pas des meubles de marque : on leur donne les dimensions de ceux repérés en magasin.
+- **Aménager les placards :** portes battantes, coulissantes ou pliantes, avec leur modèle, leur couleur et leurs poignées, et intérieurs au choix (penderie, étagères, tiroirs, chaussures). En visite, les portes des placards et des meubles s'ouvrent.
+- **Changer l'ambiance le soir :** des projecteurs colorés éclairent vraiment le mur, avec l'ombre des plantes et des meubles. Couleurs, taille du cercle et inclinaison se règlent.
+- **Sélectionner facilement** chaque élément d'une pièce avec les calques : on peut aussi le masquer ou le bloquer.
 - **Transformer la cheminée :** forme de la hotte, pierre, parement, brique, béton, couleurs, et cadres posés sur la poutre ou accrochés à la hotte.
 - **Verrouiller un meuble** une fois sa place trouvée : il ne bouge plus.
 - **Réorganiser une pièce :** une fois les meubles choisis, l'app propose plusieurs dispositions qui laissent les passages libres. On les essaie d'un doigt et on garde celle qu'on préfère.
@@ -40,13 +43,13 @@ Le site est pensé pour l'iPad et utilisable au doigt. Il fonctionne aussi sur o
 1. Ouvrir le site. La maison de démo s'affiche.
 2. Pour ouvrir une vraie maison, toucher le nom du projet en haut à gauche, puis **Importer un projet**, et choisir son fichier JSON.
 3. Choisir une pièce, puis passer par les onglets **Finitions** et **Meubles**.
-4. Toucher un meuble pour le sélectionner, le faire glisser pour le déplacer, tirer sur ses poignées pour changer sa taille. La petite barre sert à le tourner, le régler, le dupliquer ou le supprimer.
+4. Toucher un meuble pour le sélectionner, le faire glisser pour le déplacer, tirer sur ses poignées pour changer sa taille. La petite barre sert à le tourner, le régler, le dupliquer ou le supprimer. Quand un élément est difficile à attraper, le bouton **Calques** donne la liste de tout ce que contient la pièce : on touche un nom pour le sélectionner, l'œil pour le masquer, le cadenas pour le bloquer.
 
 | Vue | Gestes |
 | --- | --- |
 | Dessus | Un doigt pour déplacer la vue, deux pour zoomer |
 | 3D | Un doigt pour tourner, deux pour zoomer et déplacer |
-| Visite | Glisser pour regarder, toucher le sol ou utiliser la manette pour avancer |
+| Visite | Glisser pour regarder, toucher le sol ou utiliser la manette pour avancer, toucher une porte ou un tiroir pour l'ouvrir |
 
 Sur iPad, **Partager > Sur l'écran d'accueil** permet de l'ouvrir en plein écran, comme une app.
 
@@ -70,16 +73,18 @@ assets/css/          les styles
 assets/js/           le code
   plan.js, scene.js          murs, ouvertures, escalier
   finitions.js, matieres.js  revêtements et matières
-  catalogue.js, meubles.js   modèles et fabrication des meubles
+  catalogue.js, meubles.js,
+  meubles-plus.js            modèles et fabrication des meubles
+  projections.js             images des projecteurs d'ambiance
   agencement.js              recherche de dispositions
   vue.js                     caméras, gestes, visite
-  ui.js, panneau-*.js        interface
+  ui.js, panneau-*.js        interface (plan, finitions, meubles, calques, liste)
   demo.js                    maison fictive
 assets/vendor/       Three.js
 assets/fonts/        police Bricolage Grotesque
 ```
 
-Les fichiers sont appelés avec un numéro de version (`?v=14`). Il change à chaque mise à jour du site, pour que le navigateur ne mélange pas anciens et nouveaux fichiers.
+Les fichiers sont appelés avec un numéro de version (`?v=17`). Il change à chaque mise à jour du site, pour que le navigateur ne mélange pas anciens et nouveaux fichiers.
 
 ## Crédits
 

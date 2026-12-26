@@ -131,6 +131,7 @@ svg {
 .calque { position: absolute; inset: 0; pointer-events: none; }
 .flottant { position: absolute; right: 12px; top: 12px; }
 .voir-mur { right: 64px; }
+.voir-calques { right: auto; left: calc(12px + env(safe-area-inset-left)); }
 
 .etiquette {
   position: absolute;
@@ -218,7 +219,7 @@ svg {
 
 /* panneau */
 .panneau {
-  width: 336px;
+  width: 356px;
   flex: none;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -270,6 +271,7 @@ input[type="text"], select {
 .pas input { padding: 0 4px; text-align: center; font-variant-numeric: tabular-nums; }
 .pas .bouton { font-size: 1.3rem; line-height: 1; touch-action: none; }
 .panneau .segments button { min-width: 0; padding: 0 8px; }
+.panneau .onglets button { flex: 1 1 auto; padding: 0 5px; }
 .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 input[type="range"] { width: 100%; height: 44px; margin: 0; accent-color: var(--terre); }
 
@@ -346,7 +348,7 @@ input[type="search"] { width: 100%; min-height: 44px; border: 1px solid var(--tr
 #m-verrou .ferme, #m-verrou[aria-pressed="true"] .ouvert { display: none; }
 #m-verrou[aria-pressed="true"] .ferme { display: inline; }
 #m-verrou[aria-pressed="true"], .verrou[aria-pressed="true"] { border-color: var(--encre); background: var(--encre); color: var(--blanc); }
-#soir[aria-pressed="true"], #voir-mur[aria-pressed="true"] { border-color: var(--encre); background: var(--encre); color: var(--blanc); }
+#voir-calques[aria-pressed="true"], #soir[aria-pressed="true"], #voir-mur[aria-pressed="true"] { border-color: var(--encre); background: var(--encre); color: var(--blanc); }
 
 /* réorganisation */
 .reorganiser { display: flex; flex-direction: column; gap: 8px; }
@@ -358,6 +360,26 @@ input[type="search"] { width: 100%; min-height: 44px; border: 1px solid var(--tr
 .disposition small { margin-top: 2px; color: var(--gris); font-size: .85rem; }
 .disposition[aria-pressed="true"] canvas { box-shadow: 0 0 0 3px var(--encre); }
 progress { width: 100%; height: 12px; accent-color: var(--encre); }
+
+/* projecteurs d'ambiance */
+.lueurs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.lueurs button { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0 0 6px; border: 0; background: none; font-size: .85rem; line-height: 1.15; }
+.lueurs i { width: 58px; height: 58px; border-radius: 50%; }
+
+/* calques */
+.calques { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.panneau .calques { margin-top: 8px; }
+.calque-ligne { padding: 4px; border-radius: var(--rayon); scroll-margin: 64px 0 16px; }
+.calque-ligne .rang { display: flex; align-items: center; gap: 2px; }
+.calque-ligne .nom { display: flex; flex: 1; align-items: center; gap: 10px; min-width: 0; min-height: 48px; padding: 0; border: 0; background: none; text-align: left; line-height: 1.2; }
+.calque-ligne canvas { width: 46px; height: 46px; flex: none; border-radius: 8px; background: var(--creux); }
+.calque-ligne strong { display: block; font-size: .95rem; font-weight: 600; overflow-wrap: anywhere; }
+.calque-ligne small { display: block; margin-top: 1px; color: var(--gris); font-size: .84rem; font-variant-numeric: tabular-nums; }
+.calque-ligne .icone { border-color: transparent; background: none; color: var(--gris); }
+.calque-ligne .icone[aria-pressed="true"] { color: var(--terre); }
+.calque-ligne.masque .nom { opacity: .45; }
+.calque-ligne.choisi { background: var(--creux); box-shadow: inset 0 0 0 2px var(--encre); }
+.calque-ligne.choisi .plein { width: 100%; margin-top: 4px; }
 
 /* liste */
 .liste-pieces { margin: 0; padding: 0; list-style: none; }
