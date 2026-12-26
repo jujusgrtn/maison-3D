@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: blob:; manifest-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <meta name="description" content="Aménager une maison en 3D sur iPad, sans compte et sans envoi de données.">
+  <meta name="theme-color" content="#fbfcfb">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Aménager">
+  <title>Aménager ma maison</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icone-192.png">
+  <link rel="apple-touch-icon" href="./assets/icons/icone-180.png">
+  <link rel="stylesheet" href="./assets/css/app.css">
+  <script type="module" src="./assets/js/main.js"></script>
+</head>
+<body>
+  <h1 class="invisible">Aménager ma maison</h1>
+
+  <header class="barre">
+    <button type="button" class="bouton projet" id="ouvrir-projet" aria-haspopup="dialog">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5 12 5l8 6.5V20H4z"/><path d="M10 20v-5h4v5"/></svg>
+      <span id="nom-projet">Projet</span>
+    </button>
+    <div class="segments" role="group" aria-label="Vue">
+      <button type="button" data-vue="dessus" aria-pressed="true">Dessus</button>
+      <button type="button" data-vue="3d" aria-pressed="false">3D</button>
+      <button type="button" data-vue="visite" aria-pressed="false">Visite</button>
+    </div>
+    <div class="segments niveaux" id="niveaux" role="group" aria-label="Niveau"></div>
+    <div class="outils">
+      <button type="button" class="bouton icone" id="annuler" aria-label="Annuler">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6 4 11l5 5"/><path d="M4 11h9a6 6 0 0 1 6 6v2"/></svg>
+      </button>
+      <button type="button" class="bouton icone" id="retablir" aria-label="Rétablir">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6 5 5-5 5"/><path d="M20 11h-9a6 6 0 0 0-6 6v2"/></svg>
+      </button>
+      <button type="button" class="bouton icone" id="basculer-panneau" aria-label="Afficher les réglages" aria-expanded="true" aria-controls="panneau">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="atelier">
+    <section class="scene" id="scene" aria-label="Vue de la maison">
+      <div class="calque" id="calque"></div>
+      <button type="button" class="bouton icone flottant" id="recadrer" aria-label="Recadrer la maison">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>
+      </button>
+      <nav class="visite" id="barre-visite" aria-label="Pièces à visiter" hidden>
+        <div class="pieces" id="pieces-visite"></div>
+      </nav>
+      <div class="manette" id="manette" hidden><span></span></div>
+      <p class="astuce" id="astuce" role="status"></p>
+    </section>
+    <aside class="panneau" id="panneau" aria-label="Réglages"></aside>
+  </main>
+
+  <dialog class="fenetre" id="fenetre-projet" aria-labelledby="titre-projet">
+    <div class="entete">
+      <h2 id="titre-projet">Projet</h2>
+      <button type="button" class="bouton icone" id="fermer-projet" aria-label="Fermer">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <div class="corps">
+      <div class="champ">
+        <label for="champ-nom">Nom du projet</label>
+        <input type="text" id="champ-nom" maxlength="60" autocomplete="off">
+      </div>
+      <h3>Fichier</h3>
+      <div class="actions">
+        <button type="button" class="bouton plein" id="importer">Importer un projet</button>
+        <button type="button" class="bouton" id="exporter">Exporter en JSON</button>
+        <button type="button" class="bouton" id="image">Enregistrer l’image</button>
+        <button type="button" class="bouton" id="demo">Ouvrir la maison de démo</button>
+      </div>
+      <input type="file" id="fichier" class="invisible" accept=".json,application/json" tabindex="-1" aria-label="Fichier de projet à importer">
+      <h3>Versions enregistrées</h3>
+      <div class="ligne-version">
+        <label class="invisible" for="nom-version">Nom de la version</label>
+        <input type="text" id="nom-version" maxlength="60" placeholder="Nom de la version" autocomplete="off">
+        <button type="button" class="bouton plein" id="enregistrer-version">Enregistrer</button>
+      </div>
+      <ul class="versions" id="versions"></ul>
+      <p class="note">Tout reste sur cet appareil. Exporte ton projet de temps en temps : si tu effaces les données de Safari, les versions enregistrées ici disparaissent.</p>
+    </div>
+  </dialog>
+
+  <noscript><p class="note">Cette app a besoin de JavaScript pour fonctionner.</p></noscript>
+</body>
+</html>

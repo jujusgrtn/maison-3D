@@ -1,0 +1,9 @@
+# Données personnelles : jamais dans le dépôt
+maison.json
+prive/
+# Projets exportés depuis l'app (ma-maison.json, etc.)
+/*.json
+/*.png
+
+.DS_Store
+Thumbs.db
