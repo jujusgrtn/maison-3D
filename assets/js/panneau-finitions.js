@@ -1,8 +1,8 @@
 /* Onglet Finitions : murs, sols, plafond, plinthes, portes, interrupteurs, robinets, cuisine. */
 import { etat, modifier, niveauActif, prevenir } from './etat.js';
-import { COTES, NOMS_COTES, net, resoudre } from './plan.js';
+import { COTES, FORMES_CHEMINEE, NOMS_COTES, net, resoudre } from './plan.js';
 import {
-  AMBIANCES, FACADES, INTERRUPTEURS, PLINTHES, POIGNEES, PORTES, finiOuverture, finitions, revetementNeuf
+  AMBIANCES, FACADES, INTERRUPTEURS, PARTIES_CHEMINEE, PLINTHES, POIGNEES, PORTES, finiCheminee, finiOuverture, finitions, revetementNeuf
 } from './finitions.js';
 import { choix, choixRevetement, couleurs, dire, el, nuancier, pas, section, segments } from './champs.js';
 import { NEUTRES } from './matieres.js';
@@ -104,7 +104,7 @@ export function panneauFinitions(piece) {
       types[0] === 'garage' ? null : choix('Modèle de porte', Object.entries(PORTES), v.modele, (k) => appliquer(liste, 'modele', k)),
       nuancier('Finition de la porte', v.m, 'menuiserie', (m, g) => appliquer(liste, 'm', m, g)),
       types.includes('placard') ? null : choix('Poignée', Object.entries(POIGNEES), v.poignee, (k) => appliquer(liste, 'poignee', k)),
-      nuancier('Métal de la poignée', v.pm, 'robinet', (m, g) => appliquer(liste, 'pm', m, g)),
+      nuancier('Couleur de la poignée', v.pm, 'poignee', (m, g) => appliquer(liste, 'pm', m, g)),
       partout(types, v, quoi)
     ];
   };
@@ -113,7 +113,23 @@ export function panneauFinitions(piece) {
   const cuisine = piece.type === 'cuisine' || meubles.some((m) => m.cuisine);
   const retour = (cle) => (f[cle] ? el('button', { type: 'button', class: 'bouton', onclick: () => regler(cle, null) }, 'Revenir au choix de départ') : null);
 
+  /* cheminée */
+  const foyerIci = n.objets.find((o) => o.piece === id);
+  const reglerFoyer = (fn, g) => modifier((p) => {
+    const o = p.niveaux[etat.niveau].objets.find((x) => x.id === foyerIci.id);
+    o.fini = { ...(o.fini || {}) };
+    fn(o.fini);
+  }, g && `${id}-foyer-${g}`);
+  const feu = foyerIci && finiCheminee(foyerIci);
+  const cheminee = foyerIci ? section('Cheminée',
+    segments('Forme de la cheminée', Object.entries(FORMES_CHEMINEE), feu.forme, (v) => reglerFoyer((f2) => { f2.forme = v; })),
+    ...Object.entries(PARTIES_CHEMINEE).filter(([k]) => k !== 'hotte' || feu.forme !== 'sans')
+      .map(([k, [nom, usage]]) => nuancier(nom, feu.mat[k], usage, (m, g) => reglerFoyer((f2) => { f2.mat = { ...(f2.mat || {}), [k]: m }; }, g && `${k}-${g}`))),
+    el('p', { class: 'note' }, 'Dans Meubles, les cadres à poser se placent sur la poutre. Les tableaux muraux s\u2019accrochent aussi sur la hotte : glisse-les dessus.'),
+    foyerIci.fini ? el('button', { type: 'button', class: 'bouton', onclick: () => modifier((p) => { delete p.niveaux[etat.niveau].objets.find((x) => x.id === foyerIci.id).fini; }) }, 'Revenir à la cheminée d\u2019origine') : null) : null;
+
   return [
+    cheminee,
     section('Ambiances', el('p', { class: 'note' }, 'Un point de départ complet : murs, sol, robinets et cuisine. Tout reste modifiable.'), ambiances),
     section('Murs', murs),
     section('Sol', sol),
@@ -129,7 +145,7 @@ export function panneauFinitions(piece) {
     exterieures.length ? section(exterieures[0].type === 'garage' ? 'Porte de garage' : 'Porte extérieure', reglagesPorte(exterieures, [exterieures[0].type], 'Les portes extérieures')) : null,
     fenetres.length ? section('Fenêtres',
       nuancier('Cadre des fenêtres', finiOuverture(fenetres[0]).m, 'menuiserie', (m, g) => appliquer(fenetres, 'm', m, g)),
-      nuancier('Métal de la poignée de fenêtre', finiOuverture(fenetres[0]).pm, 'robinet', (m, g) => appliquer(fenetres, 'pm', m, g)),
+      nuancier('Poignée de fenêtre', finiOuverture(fenetres[0]).pm, 'poignee', (m, g) => appliquer(fenetres, 'pm', m, g)),
       partout(['fenetre', 'portefenetre'], finiOuverture(fenetres[0]), 'Les fenêtres')) : null,
     section('Interrupteurs',
       segments('Modèle d\u2019interrupteur', Object.entries(INTERRUPTEURS), f.inter.style, (v) => regler('inter', { ...f.inter, style: v })),
@@ -147,6 +163,31 @@ export function panneauFinitions(piece) {
       modifier((p) => { for (const q of p.niveaux[etat.niveau].pieces) if (q.type !== 'placard') q.finitions = copie(source); });
       dire('Finitions copiées sur tout le niveau. Tu peux annuler.');
     } }, 'Copier ces finitions sur tout le niveau')
+  ];
+}
+
+/** Couleurs d'une seule porte ou fenêtre, avec la possibilité de les étendre à la maison. */
+export function reglagesOuverture(o) {
+  if (['passage', 'arche'].includes(o.type)) return [];
+  const v = finiOuverture(o);
+  const fenetre = ['fenetre', 'portefenetre'].includes(o.type);
+  const memes = fenetre ? ['fenetre', 'portefenetre'] : [o.type];
+  const regler = (champ, valeur, g) => modifier((p) => {
+    const q = p.niveaux[etat.niveau].ouvertures.find((x) => x.id === o.id);
+    q.fini = { ...(q.fini || {}), [champ]: valeur };
+  }, g && `${o.id}-${champ}-${g}`);
+  return [
+    el('h3', {}, 'Style et couleurs'),
+    fenetre || o.type === 'garage' ? null : choix('Modèle de porte', Object.entries(PORTES), v.modele, (k) => regler('modele', k)),
+    nuancier(fenetre ? 'Couleur du cadre' : 'Couleur de la porte', v.m, 'menuiserie', (m, g) => regler('m', m, g)),
+    fenetre || ['placard', 'garage'].includes(o.type) ? null : choix('Poignée', Object.entries(POIGNEES), v.poignee, (k) => regler('poignee', k)),
+    nuancier('Couleur de la poignée', v.pm, 'poignee', (m, g) => regler('pm', m, g)),
+    el('button', { type: 'button', class: 'bouton', 'data-cle': 'ouv-partout', onclick: () => {
+      const source = copie(finiOuverture(o));
+      modifier((p) => { for (const n of p.niveaux) for (const q of n.ouvertures) if (memes.includes(q.type)) q.fini = copie(source); });
+      dire(fenetre ? 'Toutes les fenêtres ont ce style.' : 'Toutes les portes de ce type ont ce style.');
+    } }, fenetre ? 'Pareil sur toutes les fenêtres' : 'Pareil sur toute la maison'),
+    el('h3', {}, 'Place et dimensions')
   ];
 }
 

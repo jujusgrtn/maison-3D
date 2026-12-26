@@ -1,13 +1,13 @@
 /* Affichage : caméras, gestes, visite à pied, étiquettes et capture d'image. */
 import * as THREE from '../vendor/three/three.min.js';
 import { OrbitControls } from '../vendor/three/three.min.js';
-import { COTES, DEMI, dimensions, elevation, horizontal, ligne, net, resoudre } from './plan.js';
+import { COTES, DEMI, dimensions, elevation, foyer, horizontal, ligne, net, resoudre, tremies } from './plan.js';
 import { construire, detruire, emprise } from './scene.js';
 import { choisir, etat, meubleActif, modifier, niveauActif, pieceActive } from './etat.js';
 import { creerReflets, purger } from './matieres.js';
 import { modele } from './catalogue.js';
 import { chaqueObjet, lampes, majMobilier, objetDe, situer } from './mobilier.js';
-import { altitude, amener, attacher, demi, position, suivre } from './placement.js';
+import { altitude, amener, attacher, bornesTaille, demi, position, suivre } from './placement.js';
 import { initVignettes } from './vignettes.js';
 
 const FOND = '#e6ebea';
@@ -38,6 +38,10 @@ let retour;
 let cadreMeuble;
 let glisse = null;
 let empreinte = '';
+const taillers = {};
+let etirer = null;
+const DUREE_MUR = 10000;
+const transparents = { actif: false, pans: new Set(), minuteur: 0, prevenir: () => {} };
 const mobilier = [];
 const ampoules = [];
 
@@ -114,6 +118,7 @@ export function initVue(elements, actions) {
   cadreMeuble.visible = false;
   scene.add(cadreMeuble);
   for (const cote of COTES) creerPoignee(cote);
+  for (const t of TAILLES) creerTaille(t);
   gestes();
   new ResizeObserver(taille).observe(hote);
   taille();
@@ -146,6 +151,7 @@ export function reconstruire() {
     ouverture: etat.onglet === 'plan' ? etat.ouverture : null,
     voile: etat.onglet === 'plan'
   };
+  if (transparents.actif && [...transparents.pans].some((k) => Number(k.split('/')[0]) !== etat.niveau)) remettreMurs();
   const cle = JSON.stringify([etat.projet.axes, etat.projet.escaliers, etat.projet.niveaux.map((n) => ({ ...n, meubles: 0 })), selection]);
   if (cle !== empreinte) {
     empreinte = cle;
@@ -155,6 +161,7 @@ export function reconstruire() {
     }
     maison = construire(etat.projet, selection);
     scene.add(maison.racine);
+    appliquerPans();
   }
   while (mobilier.length < etat.projet.niveaux.length) {
     const g = new THREE.Group();
@@ -163,7 +170,10 @@ export function reconstruire() {
   }
   majMobilier(etat.projet, mobilier);
   const utilises = new Set();
-  scene.traverse((o) => { if (o.material) utilises.add(o.material); });
+  scene.traverse((o) => {
+    if (o.material) utilises.add(o.material);
+    if (o.userData.plein) utilises.add(o.userData.plein);
+  });
   purger(utilises);
   majEtiquettes();
   visibilites();
@@ -206,6 +216,7 @@ function eclairer() {
     l.visible = nuit;
     const q = liste[i];
     l.intensity = q ? dose * q.force : 0;
+    l.color.set((q && q.c) || '#ffc98a');
     if (q) l.position.set(q.x, q.y, q.z);
   });
 }
@@ -268,6 +279,7 @@ export function cadrer() {
 }
 
 export function changerVue() {
+  remettreMurs();
   reconstruire();
   if (etat.vue === 'visite') entrer(etat.piece || visite.piece);
   else cadrer();
@@ -344,6 +356,7 @@ function placerCalque() {
     d.style.transform = `translate(${s.x.toFixed(1)}px, ${s.y.toFixed(1)}px) translate(-50%, -50%)${debout ? ' rotate(-90deg)' : ''}`;
   }
   placerOutils();
+  placerTailles();
   const piece = enPlan && etat.onglet === 'plan' && !etat.meuble ? pieceActive() : null;
   for (const cote of COTES) {
     const b = poignees[cote];
@@ -387,8 +400,12 @@ function placerOutils() {
   const m = meubleActif();
   outils.hidden = !m || Boolean(glisse);
   if (outils.hidden) return;
+  for (const b of outils.children) if (['m-tourner', 'm-supprimer'].includes(b.id)) b.hidden = Boolean(m.fixe);
+  const verrou = outils.querySelector('#m-verrou');
+  verrou.setAttribute('aria-pressed', String(Boolean(m.fixe)));
   const n = niveauActif();
-  const p = position(etat.projet, n, m);
+  const o3 = objetDe(m.id);
+  const p = o3 ? { x: o3.racine.position.x, y: o3.racine.position.z } : position(etat.projet, n, m);
   const d = demi(m);
   const e = elevation(etat.projet, etat.niveau) + altitude(etat.projet, n, m);
   let haut = Infinity;
@@ -402,8 +419,10 @@ function placerOutils() {
   if (!c.devant && etat.vue === 'visite') { outils.hidden = true; return; }
   const L = outils.offsetWidth / 2 + 8;
   const x = Math.min(Math.max(c.x, L), hote.clientWidth - L);
-  let y = haut - 40;
-  if (y < 40) y = bas + 40 < hote.clientHeight - 90 ? bas + 40 : 40;
+  // on laisse la place aux poignées de taille
+  const marge = etat.vue === 'visite' ? 40 : 78;
+  let y = haut - marge;
+  if (y < 40) y = bas + marge < hote.clientHeight - 90 ? bas + marge : 40;
   outils.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`;
 }
 
@@ -417,6 +436,204 @@ export function bouger(liens = []) {
     if (q) situer(etat.projet, etat.niveau, q);
   }
   dessiner();
+}
+
+/* ---------- taille du meuble choisi, au doigt ---------- */
+/** Chaque poignée étire une dimension ; le bord opposé ne bouge pas. */
+const TAILLES = [
+  { id: 'droite', dim: 0, sens: 1, nom: 'Largeur, côté droit' },
+  { id: 'gauche', dim: 0, sens: -1, nom: 'Largeur, côté gauche' },
+  { id: 'avant', dim: 1, sens: 1, nom: 'Profondeur' },
+  { id: 'haut', dim: 2, sens: 1, nom: 'Hauteur' }
+];
+const CM = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 });
+/** Repère du meuble : centre, base et direction d'étirement dans la maison. */
+function axeTaille(m, t) {
+  const n = niveauActif();
+  const p = position(etat.projet, n, m);
+  const y = elevation(etat.projet, etat.niveau) + altitude(etat.projet, n, m);
+  const a = (m.rot * Math.PI) / 180;
+  const d = t.dim === 0 ? [Math.cos(a), 0, -Math.sin(a)] : (t.dim === 1 ? [Math.sin(a), 0, Math.cos(a)] : [0, 1, 0]);
+  const milieu = etat.vue === 'dessus' ? 0 : m.dim[2] / 2;
+  const base = t.dim === 2 ? [p.x, y, p.y] : [p.x, y + milieu, p.y];
+  const l = t.dim === 2 ? m.dim[2] : m.dim[t.dim] / 2;
+  return { d: d.map((v) => v * t.sens), bout: base.map((v, i) => v + d[i] * t.sens * l) };
+}
+function placerTailles() {
+  const m = meubleActif();
+  for (const t of TAILLES) {
+    const b = taillers[t.id];
+    b.hidden = !m || m.fixe || Boolean(glisse) || etat.vue === 'visite' || (t.dim === 2 && etat.vue === 'dessus') || Boolean(etirer && etirer.t !== t);
+    if (b.hidden) continue;
+    const { d, bout } = axeTaille(m, t);
+    const s = ecran(...bout);
+    const q = ecran(...bout.map((v, i) => v + d[i] * 0.1));
+    const [dx, dy] = [q.x - s.x, q.y - s.y];
+    const l = Math.hypot(dx, dy);
+    // vue par la tranche : la poignée ne servirait à rien
+    if (!s.devant || l < 1.2) { b.hidden = true; continue; }
+    const [x, y] = [s.x + (dx / l) * 26, s.y + (dy / l) * 26];
+    b.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%) rotate(${Math.atan2(dy, dx).toFixed(3)}rad)`;
+  }
+}
+/** Change une dimension en gardant le bord opposé en place. */
+export function changerTaille(projet, n, m, t, valeur) {
+  const mod = modele(m.modele);
+  const [min, max] = bornesTaille(mod, t.dim);
+  let v = Math.min(max, Math.max(min, valeur));
+  const p = position(projet, n, m);
+  const r = net(projet, n.pieces.find((q) => q.id === m.piece));
+  if (t.dim === 2) v = Math.min(v, n.hauteur - 0.02 - (mod.auPlafond || mod.pose === 'plafond' ? 0 : altitude(projet, n, m)));
+  v = Math.round(v * 100) / 100;
+  const delta = v - m.dim[t.dim];
+  m.dim[t.dim] = v;
+  if (t.dim === 2) return;
+  const a = (m.rot * Math.PI) / 180;
+  const d = t.dim === 0 ? [Math.cos(a), -Math.sin(a)] : [Math.sin(a), Math.cos(a)];
+  m.x = p.x + (d[0] * t.sens * delta) / 2 - r.x0;
+  m.y = p.y + (d[1] * t.sens * delta) / 2 - r.y0;
+  const q = position(projet, n, m);
+  m.x = Math.round((q.x - r.x0) * 1000) / 1000;
+  m.y = Math.round((q.y - r.y0) * 1000) / 1000;
+}
+function creerTaille(t) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'poignee taille horizontale';
+  b.hidden = true;
+  b.dataset.taille = t.id;
+  b.setAttribute('aria-label', `Changer la taille : ${t.nom.toLowerCase()}`);
+  calque.append(b);
+  taillers[t.id] = b;
+  const finir = (garder) => {
+    if (!etirer) return;
+    const { avant, bouge } = etirer;
+    etirer = null;
+    const n = niveauActif();
+    const apres = JSON.parse(JSON.stringify(n.meubles));
+    n.meubles = JSON.parse(avant);
+    if (bouge && garder) modifier(() => { niveauActif().meubles = apres; });
+    else { majMobilier(etat.projet, mobilier); dessiner(); }
+  };
+  b.addEventListener('pointerdown', (ev) => {
+    const m = meubleActif();
+    if (!m || !ev.isPrimary) return;
+    ev.preventDefault();
+    b.setPointerCapture(ev.pointerId);
+    const { d, bout } = axeTaille(m, t);
+    const s = ecran(...bout);
+    const q = ecran(...bout.map((v, i) => v + d[i] * 0.1));
+    const parMetre = [(q.x - s.x) * 10, (q.y - s.y) * 10];
+    const n = niveauActif();
+    etirer = { t, x: ev.clientX, y: ev.clientY, parMetre, depart: m.dim[t.dim], modele: JSON.stringify(m), avant: JSON.stringify(n.meubles), liens: attacher(etat.projet, n, m), bouge: false };
+  });
+  b.addEventListener('pointermove', (ev) => {
+    if (!etirer || etirer.t !== t) return;
+    const [px, py] = etirer.parMetre;
+    const ecart = ((ev.clientX - etirer.x) * px + (ev.clientY - etirer.y) * py) / (px * px + py * py);
+    if (!etirer.bouge && Math.abs(ecart) < 0.01) return;
+    etirer.bouge = true;
+    const n = niveauActif();
+    const m = meubleActif();
+    Object.assign(m, JSON.parse(etirer.modele));
+    changerTaille(etat.projet, n, m, t, etirer.depart + ecart);
+    suivre(etat.projet, n, m, etirer.liens);
+    majMobilier(etat.projet, mobilier);
+    surTaille(`${modele(m.modele).nom} : ${m.dim.map((v) => CM.format(v * 100)).join(' × ')} cm`);
+    dessiner();
+  });
+  b.addEventListener('pointerup', () => finir(true));
+  b.addEventListener('pointercancel', () => finir(false));
+  b.addEventListener('keydown', (ev) => {
+    const pas = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[ev.key];
+    if (!pas || !meubleActif()) return;
+    ev.preventDefault();
+    const id = etat.meuble;
+    modifier((p) => {
+      const n = p.niveaux[etat.niveau];
+      const m = n.meubles.find((q) => q.id === id);
+      const liens = attacher(p, n, m);
+      changerTaille(p, n, m, t, m.dim[t.dim] + pas * 0.05);
+      suivre(p, n, m, liens);
+    }, `${id}-taille-${t.id}`);
+  });
+}
+let surOuverture = () => {};
+/** Prévient quand on touche une porte ou une fenêtre. */
+export function ecouterOuverture(fn) { surOuverture = fn; }
+/** Ouverture touchée en premier, si elle est bien sur le niveau affiché. */
+function ouvertureTouchee(h) {
+  const u = h && h.object.userData;
+  return u && u.ouverture && u.niveau === etat.niveau ? u.ouverture : null;
+}
+let surFoyer = () => {};
+/** Prévient quand on touche la cheminée. */
+export function ecouterFoyer(fn) { surFoyer = fn; }
+let surTaille = () => {};
+export function ecouterTaille(fn) { surTaille = fn; }
+
+/* ---------- murs transparents, pour un instant ---------- */
+function appliquerPans() {
+  if (!maison) return;
+  for (const m of maison.pans) {
+    const oui = transparents.pans.has(m.userData.pan);
+    if (oui === Boolean(m.userData.plein)) continue;
+    if (oui) {
+      m.userData.plein = m.material;
+      m.material = m.material.clone();
+      Object.assign(m.material, { transparent: true, opacity: 0.12, depthWrite: false });
+      m.renderOrder = 3;
+    } else {
+      m.material.dispose();
+      m.material = m.userData.plein;
+      m.userData.plein = null;
+      m.renderOrder = 0;
+    }
+  }
+  dessiner();
+}
+export function remettreMurs() {
+  clearTimeout(transparents.minuteur);
+  if (!transparents.actif) return;
+  transparents.actif = false;
+  transparents.pans.clear();
+  appliquerPans();
+  transparents.prevenir('fin');
+}
+/** Relance le compte à rebours : le mur revient dix secondes après le dernier geste. */
+function relancerMurs() {
+  if (!transparents.actif) return;
+  clearTimeout(transparents.minuteur);
+  transparents.minuteur = setTimeout(remettreMurs, DUREE_MUR);
+}
+export function basculerMurs() {
+  if (transparents.actif) { remettreMurs(); return; }
+  transparents.actif = true;
+  transparents.prevenir('choix');
+  relancerMurs();
+}
+export function ecouterMurs(fn) { transparents.prevenir = fn; }
+export const nbTransparents = () => transparents.pans.size;
+/** Vrai si le toucher a servi à choisir un mur. */
+function toucherMur(ev) {
+  if (!transparents.actif) return false;
+  const premier = !transparents.pans.size;
+  if (!premier && meubleSous(ev)) return false;
+  viser(ev);
+  const h = rayon.intersectObject(maison.racine, true).find((q) => {
+    for (let o = q.object; o; o = o.parent) if (!o.visible) return false;
+    return q.object.userData.piece && !q.object.userData.plein;
+  });
+  const pan = h && h.object.userData.pan;
+  if (!pan || Number(pan.split('/')[0]) !== etat.niveau) {
+    if (premier) transparents.prevenir('rate');
+    return premier;
+  }
+  transparents.pans.add(pan);
+  appliquerPans();
+  relancerMurs();
+  transparents.prevenir('mur');
+  return true;
 }
 
 /** Point visé par le doigt : sur le sol, à la hauteur du meuble, ou sur un mur. */
@@ -474,7 +691,7 @@ function meubleSous(ev) {
 
 function debutGlisse(ev) {
   const m = meubleActif();
-  if (!m || ev.target !== renderer.domElement || !ev.isPrimary) return;
+  if (!m || m.fixe || ev.target !== renderer.domElement || !ev.isPrimary) return;
   // le meuble déjà choisi reste saisissable même derrière une cloison
   const vise = meubleSous(ev) === m.id || (etat.vue === '3d' && rayon.intersectObject(objetDe(m.id).racine, true).length > 0);
   if (!vise) return;
@@ -570,6 +787,7 @@ function viser(ev) {
 }
 
 function toucher(ev) {
+  if (toucherMur(ev)) return;
   const id = meubleSous(ev);
   if (id) {
     const m = niveauActif().meubles.find((q) => q.id === id);
@@ -579,13 +797,20 @@ function toucher(ev) {
   if (etat.vue === 'dessus') {
     const { x, z } = rayon.ray.origin;
     const n = niveauActif();
+    const feu = n.objets.find((o) => {
+      const q = foyer(etat.projet, n, o);
+      const [a, p] = q.horiz ? [x, (z - q.d) * q.s] : [z, (x - q.d) * q.s];
+      return p > 0 && p < 0.82 && a > Math.min(q.A(0), q.A(1.9)) && a < Math.max(q.A(0), q.A(1.9));
+    });
+    if (feu && etat.onglet !== 'plan') { surFoyer(feu.piece); return; }
     const ouv = n.ouvertures.find((o) => {
       const t = resoudre(etat.projet, n, o);
-      if (!t || (etat.piece !== t.piece.id && !(t.voisin && t.voisin.id === etat.piece))) return false;
+      if (!t || (etat.onglet === 'plan' && etat.piece !== t.piece.id && !(t.voisin && t.voisin.id === etat.piece))) return false;
       const [a, d] = t.horiz ? [x, z] : [z, x];
       return a > t.a0 - 0.05 && a < t.a1 + 0.05 && Math.abs(d - t.c) < 0.22;
     });
     if (ouv && etat.onglet === 'plan') { choisir(etat.piece, ouv.id); return; }
+    if (ouv && etat.onglet === 'finitions') { surOuverture(ouv.id); return; }
     const p = n.pieces.find((q) => {
       const r = net(etat.projet, q);
       return x > r.x0 - DEMI && x < r.x1 + DEMI && z > r.y0 - DEMI && z < r.y1 + DEMI;
@@ -593,15 +818,20 @@ function toucher(ev) {
     choisir(p ? p.id : null);
     return;
   }
-  const touches = rayon.intersectObject(maison.racine, true).filter((h) => h.object.visible && h.object.parent.visible);
+  const touches = rayon.intersectObject(maison.racine, true).filter((h) => h.object.visible && h.object.parent.visible && !h.object.userData.plein);
   if (etat.vue === '3d') {
+    const porte = ouvertureTouchee(touches.find((q) => q.object.userData.piece || q.object.userData.ouverture));
+    if (porte) { surOuverture(porte); return; }
     const h = touches.find((q) => q.object.userData.piece);
+    if (h && h.object.userData.cheminee) { surFoyer(h.object.userData.piece); return; }
     const id = h && h.object.userData.piece;
     choisir(niveauActif().pieces.some((p) => p.id === id) ? id : null);
     return;
   }
   if (etat.meuble) choisir(null);
   const h = touches[0];
+  if (h && h.object.userData.cheminee) { surFoyer(h.object.userData.piece); return; }
+  if (ouvertureTouchee(h)) { surOuverture(h.object.userData.ouverture); return; }
   if (h && h.object.userData.sol && h.object.userData.niveau === etat.niveau && permis(h.point.x, h.point.z)) {
     visite.anim = { x0: visite.x, y0: visite.y, x1: h.point.x, y1: h.point.z, t0: performance.now(), duree: 650 };
     dessiner();
@@ -617,6 +847,7 @@ function gestes() {
   hote.addEventListener('pointermove', suiteGlisse, true);
   hote.addEventListener('pointerup', finGlisse, true);
   hote.addEventListener('pointercancel', finGlisse, true);
+  for (const nom of ['pointerdown', 'pointermove', 'pointerup']) hote.addEventListener(nom, relancerMurs, true);
   el.addEventListener('pointerdown', (ev) => {
     if (glisse) return;
     doigts.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
@@ -661,6 +892,8 @@ export function piecesVisitables() {
 
 function permis(x, y) {
   const n = niveauActif();
+  // on ne tombe pas dans l'escalier
+  if (tremies(etat.projet, etat.niveau).some((t) => x > t.x0 - 0.12 && x < t.x1 + 0.12 && y > t.y0 - 0.12 && y < t.y1 + 0.12)) return false;
   for (const p of piecesVisitables()) {
     const r = net(etat.projet, p);
     if (x > r.x0 + RAYON && x < r.x1 - RAYON && y > r.y0 + RAYON && y < r.y1 - RAYON) return true;
@@ -707,6 +940,14 @@ export function entrer(id) {
       const recul = t.c + 0.25 * Math.sign(t.c - (t.horiz ? cy : cx));
       choix = { x: t.horiz ? a : recul, y: t.horiz ? recul : a, note: Infinity };
     }
+  }
+  // pièce étroite : on se met au bout le plus dégagé, dans l'axe
+  const [lx0, ly0] = [r.x1 - r.x0, r.y1 - r.y0];
+  if (!choix && Math.min(lx0, ly0) < 1.3 && Math.max(lx0, ly0) > 2 * Math.min(lx0, ly0) && piece.type !== 'couloir') {
+    const bouts = lx0 > ly0 ? [[r.x0 + 0.25, cy], [r.x1 - 0.25, cy]] : [[cx, r.y0 + 0.25], [cx, r.y1 - 0.25]];
+    const degage = ([x, y]) => Math.min(9, ...battants.map((v) => Math.hypot(v[0] - x, v[1] - y)));
+    const [x, y] = bouts.reduce((p, q) => (degage(q) > degage(p) ? q : p));
+    choix = { x, y, note: 1e6 };
   }
   // on évite aussi de démarrer dans un meuble
   const gros = n.meubles.filter((m) => m.piece === piece.id && ['sol', 'mur'].includes(modele(m.modele).pose) && !modele(m.modele).tapis && m.dim[2] > 0.3)

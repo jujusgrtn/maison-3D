@@ -3,10 +3,11 @@ import { choisir, etat, finGroupe, meubleActif, modifier, niveauActif, prevenir 
 import { CATALOGUE, NOMS_RAYONS, PARTIES, RAYONS, choixPartie, fabriquer, modele } from './catalogue.js';
 import { MATIERES } from './matieres.js';
 import { finitions } from './finitions.js';
-import { ajuster, altitude, amener, attacher, demi, pieceDe, placer, position, suivre } from './placement.js';
+import { ajuster, altitude, amener, attacher, bornesTaille, demi, pieceDe, placer, position, suivre } from './placement.js';
 import { vignette } from './vignettes.js';
 import { bouger, centreMeuble } from './vue.js';
 import { objetDe } from './mobilier.js';
+import { verrouiller } from './panneau-agencement.js';
 import { $, choix, dire, el, nuancier, pas, pendant, titre } from './champs.js';
 
 let outils = { pieceCourante: () => null, montrer: () => {} };
@@ -35,8 +36,9 @@ function contient(m, k) {
 function trouver() {
   const mots = simple(filtre.texte).split(/\s+/).filter(Boolean).map((t) => (t.length > 3 ? t.replace(/[sx]$/, '') : t));
   return CATALOGUE.filter((m) => {
+    if (!mots.length && filtre.rayon === 'nouveau' && !m.nouveau) return false;
     // une recherche porte sur tout le catalogue
-    if (!mots.length && filtre.rayon !== 'tout' && m.rayon !== filtre.rayon) return false;
+    if (!mots.length && !['tout', 'nouveau'].includes(filtre.rayon) && m.rayon !== filtre.rayon) return false;
     if (filtre.type && m.type !== filtre.type) return false;
     if (filtre.large && m.dim[0] > Number(filtre.large) + 0.001) return false;
     if (!mots.every((t) => index.get(m.id).includes(t))) return false;
@@ -60,7 +62,7 @@ function construireCatalogue() {
   const trait = document.createElementNS('http://www.w3.org/2000/svg', 'path');
   trait.setAttribute('d', 'M17 17l4 4M10.5 18a7.500 7.500 0 1 0 0-15 7.500 7.500 0 0 0 0 15z');
   loupe.append(trait);
-  const rayons = el('div', { class: 'rayons', role: 'group', 'aria-label': 'Catégorie' }, ...[['tout', 'Tout'], ...RAYONS].map(([k, nom]) => el('button', {
+  const rayons = el('div', { class: 'rayons', role: 'group', 'aria-label': 'Catégorie' }, ...[['tout', 'Tout'], ['nouveau', 'Nouveautés'], ...RAYONS].map(([k, nom]) => el('button', {
     type: 'button', 'data-rayon': k, onclick: () => { filtre.rayon = k; filtre.type = ''; filtre.texte = ''; recherche.value = ''; remplir(); }
   }, nom)));
   champType = el('div');
@@ -85,7 +87,7 @@ function construireCatalogue() {
 }
 function remplir() {
   for (const b of noeud.querySelectorAll('[data-rayon]')) b.setAttribute('aria-pressed', String(!filtre.texte && b.dataset.rayon === filtre.rayon));
-  const types = [...new Set(CATALOGUE.filter((m) => filtre.rayon === 'tout' || m.rayon === filtre.rayon).map((m) => m.type))];
+  const types = [...new Set(CATALOGUE.filter((m) => filtre.rayon === 'tout' || (filtre.rayon === 'nouveau' ? m.nouveau : m.rayon === filtre.rayon)).map((m) => m.type))];
   champType.hidden = Boolean(filtre.texte) || types.length < 2;
   champType.replaceChildren(choix('Type', [['', 'Tous les types'], ...types.map((t) => [t, t])], filtre.type, (v) => { filtre.type = v; remplir(); }));
   const liste = trouver();
@@ -130,7 +132,23 @@ function ajouter(mod) {
   dire(`${mod.nom} : ajouté dans ${piece.nom}. Glisse-le pour le déplacer.`);
 }
 
+/** Vrai, avec un message, si le meuble choisi est verrouillé. */
+function bloque() {
+  const m = meubleActif();
+  if (!m || !m.fixe) return false;
+  dire('Ce meuble est verrouillé. Touche le cadenas pour le libérer.');
+  return true;
+}
+function basculerVerrou() {
+  const m = meubleActif();
+  if (!m) return;
+  const oui = !m.fixe;
+  verrouiller(m.id, oui);
+  dire(oui ? 'Verrouillé : il ne bougera plus, même si tu réorganises la pièce.' : 'Déverrouillé.');
+}
+
 function tournerDe(angle, groupe = null) {
+  if (bloque()) return;
   const id = etat.meuble;
   modifier((p) => {
     const n = p.niveaux[etat.niveau];
@@ -168,6 +186,7 @@ function dupliquer() {
   modifier((p) => {
     const n = p.niveaux[etat.niveau];
     const c = { ...copie(m), id };
+    delete c.fixe;
     n.meubles.push(c);
     const q = position(p, n, m);
     const a = (m.rot * Math.PI) / 180;
@@ -186,7 +205,7 @@ function dupliquer() {
 }
 function supprimer() {
   const m = meubleActif();
-  if (!m) return;
+  if (!m || bloque()) return;
   modifier((p) => { const n = p.niveaux[etat.niveau]; n.meubles = n.meubles.filter((q) => q.id !== m.id); });
   choisir(m.piece);
   dire(`${modele(m.modele).nom} supprimé. Tu peux annuler.`);
@@ -208,32 +227,50 @@ export function panneauMeuble(m) {
   const objet = objetDe(m.id);
   const parties = objet ? objet.parties : [];
   const dimension = (i, libelle) => pas({
-    libelle, cle: `dim-${i}`, unite: 'cm', valeur: Math.round(m.dim[i] * 1000) / 10, min: Math.max(0.5, mod.dim[i] * 35), max: Math.max(mod.dim[i] * 260, 30), increment: mod.dim[i] > 0.5 ? 5 : 1,
+    libelle, cle: `dim-${i}`, unite: 'cm', valeur: Math.round(m.dim[i] * 1000) / 10, min: bornesTaille(mod, i)[0] * 100, max: bornesTaille(mod, i)[1] * 100, increment: mod.dim[i] > 0.5 ? 5 : 1,
     surChange: (v) => changer((q) => { q.dim[i] = v / 100; }, `dim-${i}`)
   });
+  const proportion = Math.round((m.dim[0] / mod.dim[0]) * 100);
+  const ensemble = pas({
+    libelle: 'Tout ensemble', cle: 'dim-tout', unite: '%', valeur: proportion, min: 35, max: 250, increment: 5,
+    surChange: (v) => changer((q) => {
+      const k = v / 100 / (q.dim[0] / mod.dim[0]);
+      q.dim = q.dim.map((d, i) => {
+        const [a, b] = bornesTaille(mod, i);
+        return Math.round(Math.min(b, Math.max(a, d * k)) * 1000) / 1000;
+      });
+      q.dim[2] = Math.min(q.dim[2], n.hauteur - 0.02);
+    }, 'dim-tout')
+  });
+  const origine = mod.dim.every((v, i) => Math.abs(v - m.dim[i]) < 0.002);
   const freres = CATALOGUE.filter((x) => x.type === mod.type && x.pose === mod.pose);
   const z = altitude(etat.projet, n, m);
   return [
     titre(mod.nom, `Dans ${piece.nom}`, { nom: 'Retour', fn: () => choisir(m.piece) }),
-    freres.length > 1 ? choix('Modèle', freres.map((x) => [x.id, x.nom]), mod.id, (k) => changer((q) => {
+    el('button', { type: 'button', class: 'bouton verrou', 'data-cle': 'verrou', 'aria-pressed': String(Boolean(m.fixe)), onclick: basculerVerrou }, m.fixe ? 'Déverrouiller' : 'Verrouiller à cette place'),
+    m.fixe ? el('p', { class: 'note' }, 'Sa place et sa taille sont bloquées. Les couleurs restent modifiables.') : null,
+    freres.length > 1 && !m.fixe ? choix('Modèle', freres.map((x) => [x.id, x.nom]), mod.id, (k) => changer((q) => {
       const x = modele(k);
       q.modele = k;
       q.dim = [...x.dim];
       q.dim[2] = Math.min(q.dim[2], n.hauteur - 0.02);
       q.mat = {};
     })) : null,
-    dimension(0, 'Largeur'), dimension(1, 'Profondeur'), dimension(2, 'Hauteur'),
-    mod.pose === 'mur' && !mod.auPlafond || mod.pose === 'dessus' ? pas({
+    ...(m.fixe ? [] : [el('h3', {}, 'Taille'),
+      el('p', { class: 'note' }, 'Tire sur les poignées du meuble, ou règle ici au centimètre.'),
+      dimension(0, 'Largeur'), dimension(1, 'Profondeur'), dimension(2, 'Hauteur'), ensemble]),
+    origine || m.fixe ? null : el('button', { type: 'button', class: 'bouton', 'data-cle': 'dim-origine', onclick: () => changer((q) => { q.dim = [...mod.dim]; q.dim[2] = Math.min(q.dim[2], n.hauteur - 0.02); }) }, 'Revenir à la taille de départ'),
+    !m.fixe && (mod.pose === 'mur' && !mod.auPlafond || mod.pose === 'dessus') ? pas({
       libelle: 'Au-dessus du sol', cle: 'alt', unite: 'cm', valeur: Math.round(z * 1000) / 10, min: 0, max: Math.round(n.hauteur * 100), increment: 5,
       surChange: (v) => changer((q) => { q.z = v / 100; }, 'alt')
     }) : null,
-    mod.pose === 'mur' ? null : rotation(m),
+    mod.pose === 'mur' || m.fixe ? null : rotation(m),
     el('h3', {}, 'Couleurs et matières'),
     ...parties.map((k) => nuancier(PARTIES[k][0], choixPartie(mod, k, m.mat, f), PARTIES[k][1], (v, g) => changer((q) => { q.mat[k] = v; }, g))),
     Object.keys(m.mat).length ? el('button', { type: 'button', class: 'bouton', onclick: () => changer((q) => { q.mat = {}; }) }, 'Revenir aux couleurs de départ') : null,
     el('div', { class: 'duo' },
       el('button', { type: 'button', class: 'bouton', onclick: dupliquer }, 'Dupliquer'),
-      el('button', { type: 'button', class: 'bouton danger', onclick: supprimer }, 'Supprimer'))
+      el('button', { type: 'button', class: 'bouton danger', disabled: Boolean(m.fixe), onclick: supprimer }, 'Supprimer'))
   ];
 }
 function rotation(m) {
@@ -248,6 +285,7 @@ function rotation(m) {
 export function initMeubles(o) {
   outils = o;
   $('m-dupliquer').addEventListener('click', dupliquer);
+  $('m-verrou').addEventListener('click', basculerVerrou);
   $('m-supprimer').addEventListener('click', supprimer);
   $('m-regler').addEventListener('click', () => { etat.fiche = true; outils.montrer(); prevenir('selection'); });
 
@@ -255,6 +293,7 @@ export function initMeubles(o) {
   const b = $('m-tourner');
   let t = null;
   b.addEventListener('pointerdown', (ev) => {
+    if (meubleActif().fixe) return;
     const c = centreMeuble();
     const r = $('scene').getBoundingClientRect();
     b.setPointerCapture(ev.pointerId);
@@ -295,6 +334,7 @@ export function initMeubles(o) {
     const d = { ArrowLeft: [-0.05, 0], ArrowRight: [0.05, 0], ArrowUp: [0, -0.05], ArrowDown: [0, 0.05] }[ev.key];
     if (!d || etat.vue === 'visite' || ev.target.closest('button')) return;
     ev.preventDefault();
+    if (bloque()) return;
     const id = etat.meuble;
     modifier((p) => {
       const n = p.niveaux[etat.niveau];

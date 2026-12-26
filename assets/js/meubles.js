@@ -18,7 +18,7 @@ function pieds(a, lot, l, p, h, { style = 'droit', retrait = 0.04, r = 0.022 } =
   }
 }
 function poignee(a, lot, x, y, z, style, sens) {
-  if (style === 'aucune') return;
+  if (style === 'aucune' || style === 'gorge') return;
   if (style === 'bouton') a.cyl(lot, x, y - 0.012, z + 0.012, 0.013, 0.013, 0.024, 12, false, PI / 2);
   else if (sens === 'h') {
     a.boite(lot, x, y - 0.005, z + 0.022, 0.14, 0.01, 0.01);
@@ -44,6 +44,10 @@ function facade(a, lot, x, y, z, l, h, style = 'lisse', cadre = lot) {
     a.boite(lot, x, y + j, z + 0.006, w, k, 0.012);
     const n = max(3, round(w / 0.035));
     rangee(n, (i) => a.cyl(lot, x - w / 2 + (w * (i + 0.5)) / n, y + j, z + 0.011, (w / n) * 0.48, (w / n) * 0.48, k, 6));
+  } else if (style === 'gorge') {
+    // prise de main en creux : une ombre en haut de la façade
+    a.boite(lot, x, y + j, z + 0.01, w, k - 0.022, 0.02);
+    a.boite('noir', x, y + h - j - 0.022, z + 0.003, w, 0.022, 0.006);
   } else a.boite(lot, x, y + j, z + 0.01, w, k, 0.02);
 }
 
@@ -54,6 +58,7 @@ function caisson(a, l, p, h, o) {
     cols, style = 'lisse', assise = 'pieds', hp = 0.15, bois = 'bois', face = bois, dessus = bois, ep = 0.022,
     poi = 'barre', metal = 'metal', debord = 0, tablettes = 0, sansDessus = false, sansHaut = false, piedStyle = 'compas', retraitSocle = 0.05
   } = o;
+  const prise = (k) => (style === 'gorge' ? 'aucune' : k || poi);
   const y0 = assise === 'suspendu' ? 0 : hp;
   if (assise === 'pieds') pieds(a, o.pied || metal, l, p, hp, { style: piedStyle, retrait: 0.06, r: 0.018 });
   else if (assise === 'socle') a.boite(o.socle || bois, 0, 0, -retraitSocle / 2, l - 0.004, hp, p - retraitSocle);
@@ -82,7 +87,7 @@ function caisson(a, l, p, h, o) {
         rangee(k.n || tablettes, (q) => a.boite(bois, xc, y + (hh * (q + 1)) / ((k.n || tablettes) + 1), zc, w - ep, ep * 0.8, prof - 0.02));
       } else if (k.t === 't') {
         facade(a, face, xc, y, zf, w, hh, style === 'vitre' ? 'lisse' : style, o.cadre || face);
-        poignee(a, metal, xc, y + hh * (hh > 0.24 ? 0.8 : 0.5), zf + 0.018, k.poi || poi, 'h');
+        poignee(a, metal, xc, y + hh * (hh > 0.24 ? 0.8 : 0.5), zf + 0.018, prise(k.poi), 'h');
       } else {
         const nb = k.d || (w > 0.62 ? 2 : 1);
         rangee(nb, (q) => {
@@ -91,7 +96,7 @@ function caisson(a, l, p, h, o) {
           facade(a, face, cx, y, zf, lw, hh, k.t === 'v' ? 'vitre' : style, o.cadre || face);
           const cote = nb === 2 ? (q ? -1 : 1) : 1;
           const py = o.haut ? y + min(0.12, hh * 0.3) : (hh > 1.2 ? y + min(hh * 0.5, 1.02 - y) : y + hh - min(0.14, hh * 0.3));
-          poignee(a, metal, cx + cote * (lw / 2 - 0.04), max(py, y + 0.05), zf + 0.018, k.poi || poi, 'v');
+          poignee(a, metal, cx + cote * (lw / 2 - 0.04), max(py, y + 0.05), zf + 0.018, prise(k.poi), 'v');
         });
         if (k.t === 'v') rangee(2, (q) => a.boite(bois, xc, y + (hh * (q + 1)) / 3, zc, w - ep, 0.012, prof - 0.03));
       }
@@ -144,9 +149,10 @@ function hasard(graine) {
 export const PLANTES = {
   olivier(a, l, h, x = 0, y = 0, z = 0) {
     const r = hasard(5);
-    const c = h * 0.62;
+    const grand = max(1, h / 1.15); // un grand sujet est aussi plus fourni
+    const c = h * (grand > 1.2 ? 0.5 : 0.62);
     a.tube('tronc', [[x, y, z], [x + 0.02, y + c * 0.5, z - 0.02], [x - 0.02, y + c, z + 0.01]], 0.022, 8, 6);
-    rangee(9, (i) => {
+    rangee(round(9 * grand), (i) => {
       const t = i * 2.4;
       const R = l * (0.22 + r() * 0.24);
       const fin = [x + cos(t) * R, y + c + (h - c) * (0.15 + r() * 0.75), z + sin(t) * R];
@@ -155,7 +161,7 @@ export const PLANTES = {
         const k = 0.35 + r() * 0.75;
         const b = [x + (fin[0] - x) * k, y + c + (fin[1] - y - c) * k, z + (fin[2] - z) * k];
         const q = r() * 6.3;
-        a.feuille('feuilleclaire', b, [cos(q), r() * 1.4 - 0.4, sin(q)], 0.075, 0.022, 0.05);
+        a.feuille('feuilleclaire', b, [cos(q), r() * 1.4 - 0.4, sin(q)], 0.075 * grand, 0.022 * grand, 0.05);
       });
     });
   },
@@ -232,6 +238,22 @@ export const PLANTES = {
       });
     });
   },
+  branches(a, l, h, x = 0, y = 0, z = 0) {
+    const r = hasard(17);
+    rangee(11, (i) => {
+      const t = i * 2.4;
+      const k = 0.16 + r() * 0.3;
+      const f = [x + cos(t) * l * k, y + h * (0.62 + r() * 0.38), z + sin(t) * l * k];
+      const m = [x + cos(t) * l * k * 0.3, y + h * 0.42, z + sin(t) * l * k * 0.3];
+      a.tube('tronc', [[x, y, z], m, f], 0.0035, 6, 4);
+      rangee(15, (j) => {
+        const q = 0.12 + (j / 15) * 0.9;
+        const b = [0, 1, 2].map((n) => m[n] + (f[n] - m[n]) * q);
+        const s = j * 2.6 + i;
+        a.feuille('feuille', b, [cos(s), 0.7, sin(s)], 0.07, 0.022, 0.08);
+      });
+    });
+  },
   pampa(a, l, h, x = 0, y = 0, z = 0) {
     rangee(8, (i) => {
       const t = i * 2.4;
@@ -275,6 +297,31 @@ function planPerce(a, lot, l, p, y, e, trous) {
   a.boite(lot, (x + l / 2) / 2, y, 0, l / 2 - x, e, p);
 }
 
+/** Fabrique un morceau dans un repère penché vers l'arrière. */
+class Incline {
+  constructor(a, x, z, angle) { Object.assign(this, { a, x, z, angle }); }
+
+  fait(fn) { this.a.penche(this.x, 0.002, this.z, -this.angle, () => fn(this.a)); }
+}
+/** Rectangle dont les deux coins avant sont arrondis. */
+function contourAvant(l, p, r, gauche = true, droite = true) {
+  const pts = [[-l / 2, -p / 2], [l / 2, -p / 2]];
+  if (droite) rangee(9, (i) => { const t = -(i / 8) * (PI / 2); pts.push([l / 2 - r + cos(t) * r, p / 2 - r - sin(t) * r]); }); else pts.push([l / 2, p / 2]);
+  if (gauche) rangee(9, (i) => { const t = PI / 2 + (i / 8) * (PI / 2); pts.push([-l / 2 + r + cos(t) * r, p / 2 - r + sin(t) * r]); }); else pts.push([-l / 2, p / 2]);
+  return pts;
+}
+/** Arche pleine ou creuse : points du contour, du bas gauche au bas droit. */
+function archePts(l, h, y0 = 0) {
+  const r = l / 2;
+  const pts = [[-r, y0], [r, y0]];
+  rangee(25, (i) => pts.push([cos((i / 24) * PI) * r, h - r + sin((i / 24) * PI) * r]));
+  return pts;
+}
+function cintre(a, x, y, long, lot) {
+  a.tube('metal', [[x, y, 0], [x, y - 0.03, 0.012], [x, y - 0.06, 0]], 0.002, 6, 4);
+  a.coussin(lot, x, y - 0.07 - long, 0, 0.04, long, 0.36, 0.016);
+}
+
 /* ---------- modèles ---------- */
 export const FABRIQUE = {
   canape(a, { l, p, h }, o) {
@@ -292,7 +339,9 @@ export const FABRIQUE = {
     if (br) for (const s of deuxCotes) if (!(angle && s === angle)) a.coussin('tissu', s * (l / 2 - br / 2), hp + 0.05, zc, br, (o.hbras || 0.6) - hp - 0.05, pc, r);
     const place = l - (angle ? br : 2 * br);
     const x0 = -l / 2 + (angle === -1 ? 0 : br);
-    const n = o.places || max(1, round(place / 0.75));
+    // le nombre d'assises suit la largeur si on change beaucoup la taille
+    let n = o.places || max(1, round(place / 0.75));
+    if (place / n < 0.46 || (n > 1 && place / n > 1)) n = max(1, round(place / 0.7));
     const la = angle ? 0.95 : 0;
     const libre = place - la;
     const nn = angle ? max(1, round(libre / 0.75)) : n;
@@ -383,6 +432,26 @@ export const FABRIQUE = {
     } else if (o.style === 'galet') {
       a.plaque('plateau', contour(l, p, 'galet', 48), h - 0.045, 0.045, 0.012);
       for (const [x, z] of [[-0.24, -0.12], [0.25, -0.08], [0.02, 0.2]]) a.cyl('bois', x * l, 0, z * p, 0.05, 0.065, h - 0.045, 18);
+    } else if (o.style === 'socles') {
+      // dalle épaisse posée sur deux blocs décalés
+      a.boite('plateau', 0, h - 0.085, 0, l, 0.085, p);
+      for (const s of deuxCotes) a.boite('bois', s * l * 0.23, 0, s * p * 0.1, l * 0.32, h - 0.085, p * 0.62);
+    } else if (o.style === 'tambour') {
+      const r = l / 2;
+      a.cyl('bois', 0, 0, 0, r * 0.84, r * 0.84, 0.06, 40);
+      a.cyl('bois', 0, 0.06, 0, r, r, h - 0.06 - 0.018, 44);
+      a.cyl('plateau', 0, h - 0.018, 0, r * 0.985, r * 0.985, 0.018, 44);
+    } else if (o.style === 'pilier') {
+      const r = l / 2;
+      a.tour('plateau', [[r * 0.94, h - 0.075], [r, h - 0.06], [r, h - 0.012], [r * 0.985, h], [0, h]], 0, 0, 0, 44);
+      a.cyl('plateau', 0, h - 0.077, 0, r * 0.94, r * 0.94, 0.003, 40);
+      a.tour('bois', [[r * 0.56, 0], [r * 0.58, 0.02], [r * 0.5, h * 0.5], [r * 0.6, h - 0.075]], 0, 0, 0, 34);
+    } else if (o.style === 'bobine') {
+      const r = l / 2;
+      a.tour('bois', [[r * 0.86, 0], [r * 0.9, 0.02], [r * 0.82, h * 0.12], [r * 0.56, h * 0.42], [r * 0.56, h * 0.55], [r * 0.86, h * 0.86], [r * 0.98, h - 0.03]], 0, 0, 0, 30);
+      const n = 18;
+      rangee(n, (i) => { const t = (i / n) * PI * 2; a.tube('bois', [[cos(t) * r * 0.84, 0.03, sin(t) * r * 0.84], [cos(t) * r * 0.58, h * 0.48, sin(t) * r * 0.58], [cos(t) * r * 0.9, h * 0.88, sin(t) * r * 0.9]], 0.011, 8, 5); });
+      a.cyl('plateau', 0, h - 0.03, 0, r, r, 0.03, 32);
     } else if (o.style === 'bloc') {
       a.boite('bois', 0, h - 0.05, 0, l, 0.05, p);
       for (const s of deuxCotes) a.boite('bois', s * (l / 2 - 0.03), 0, 0, 0.06, h - 0.05, p);
@@ -569,7 +638,10 @@ export const FABRIQUE = {
     a.plaque('plateau', contour(l, p, o.forme || 'rect', 56), h - e, e, 0.005);
     const H = h - e;
     if (o.pied === 'tulipe') a.tour('structure', [[p * 0.3, 0], [p * 0.29, 0.015], [0.05, 0.12], [0.035, 0.4], [0.06, H - 0.06], [p * 0.2, H]]);
-    else if (o.pied === 'colonnes') {
+    else if (o.pied === 'fut') {
+      const r = p * 0.24;
+      for (const s of l > 1.6 ? deuxCotes : [0]) a.tour('structure', [[r * 1.12, 0], [r * 1.14, 0.02], [r, H * 0.35], [r * 0.98, H * 0.7], [r * 1.1, H]], s * l * 0.23, 0, 0, 40);
+    } else if (o.pied === 'colonnes') {
       for (const s of l > 1.5 ? deuxCotes : [0]) {
         a.dans(s * l * 0.24, 0, 0, 0, () => {
           a.cyl('structure', 0, 0, 0, 0.17, 0.17, H, 26);
@@ -1051,19 +1123,20 @@ export const FABRIQUE = {
   rideau(a, { l, p, h }, o) {
     a.tige('metal', [-l / 2, h - 0.03, 0], [l / 2, h - 0.03, 0], 0.012);
     for (const s of deuxCotes) a.boule('metal', s * l / 2, h - 0.03, 0, 0.022, 0.022, 0.022, 10);
-    const pan = (x0, x1) => {
+    const pan = (x0, x1, lot = 'tissu', dz = 0) => {
       const w = x1 - x0;
       const n = max(4, round(w / 0.055)) * 2;
       const pts = [];
       const ar = [];
       rangee(n + 1, (i) => {
         const x = x0 + (w * i) / n;
-        const z = (i % 2 ? 1 : -1) * min(0.032, p * 0.35);
+        const z = dz + (i % 2 ? 1 : -1) * min(lot === 'voile' ? 0.018 : 0.032, p * 0.35);
         pts.push([x, z]);
         ar.unshift([x, z - 0.006]);
       });
-      a.plaque('tissu', [...pts, ...ar], 0.01, h - 0.05, 0);
+      a.plaque(lot, [...pts, ...ar], 0.01, h - 0.05, 0);
     };
+    if (o.double) pan(-l / 2 + l * 0.18, l / 2 - l * 0.18, 'voile', -p * 0.32);
     if (o.un) pan(-l / 2 + 0.02, l / 2 - 0.02);
     else { const k = l * 0.23; pan(-l / 2 + 0.02, -l / 2 + k); pan(l / 2 - k, l / 2 - 0.02); }
   },
@@ -1084,6 +1157,13 @@ export const FABRIQUE = {
     if (o.panier) panierRond(a, 0, 0, 0, r * 1.05, hp); else pot(a, r, hp);
     PLANTES[o.type](a, l, h - hp * 0.85, 0, hp * 0.85, 0, o.chute);
   },
+  potGrand(a, { l, h }, o) {
+    const hp = h * 0.24;
+    const r = min(l * 0.24, hp * 0.52);
+    a.tour('pot', [[r * 0.66, 0], [r * 0.94, hp * 0.22], [r * 1.08, hp * 0.58], [r, hp * 0.88], [r * 0.9, hp], [r * 0.78, hp], [r * 0.76, hp * 0.9]], 0, 0, 0, 30);
+    a.cyl('terreau', 0, hp * 0.88, 0, r * 0.78, r * 0.78, 0.01, 20);
+    PLANTES[o.type](a, l, h - hp * 0.88, 0, hp * 0.88, 0);
+  },
   planteSuspendue(a, { l, h }) {
     const y = h * 0.42;
     pot(a, l * 0.3, l * 0.42, 0, y, 0);
@@ -1102,6 +1182,17 @@ export const FABRIQUE = {
     a.tour('pot', F[o.forme || 'bouteille'].map(([q, y]) => [q * (o.fleurs ? 0.62 : 1), (y / h) * hv]), 0, 0, 0, 26);
     if (o.forme === 'amphore') for (const s of deuxCotes) a.tube('pot', [[s * r * 0.42, hv * 0.92, 0], [s * r * 0.95, hv * 0.9, 0], [s * r * 0.85, hv * 0.62, 0]], 0.011, 10, 7);
     if (o.fleurs) PLANTES[o.fleurs](a, l, h - hv * 0.7, 0, hv * 0.7, 0);
+    if (o.eau) a.cyl('verre', 0, 0.01, 0, r * 0.5, r * 0.5, hv * 0.4, 20);
+  },
+  cadrePose(a, { l, p, h }, o) {
+    // légèrement incliné, appuyé contre ce qui se trouve derrière
+    const t = Math.asin(min(0.9, max(0, p - 0.03) / h)) * 0.9;
+    const liste = o.duo ? [[-l * 0.2, l * 0.6, h, 0], [l * 0.24, l * 0.5, h * 0.72, 0.028]] : [[0, l, h, 0]];
+    liste.forEach(([x, w, k, dz], i) => {
+      const b = new Incline(a, x, -p / 2 + 0.014 + p * 0.62 + dz * 0.5, t);
+      if (o.miroir) b.fait((q) => FABRIQUE.miroir(q, { l: w, p: 0.024, h: k }, { forme: o.miroir }));
+      else b.fait((q) => FABRIQUE.tableau(q, { l: w, p: 0.024, h: k }, { dessin: (o.dessins || ['arches'])[i] }));
+    });
   },
   tableau(a, { l, p, h }, o) {
     const n = o.n || 1;
@@ -1119,7 +1210,7 @@ export const FABRIQUE = {
   },
   miroir(a, { l, p, h }, o) {
     const f = o.forme || 'rond';
-    const b = o.led ? 0 : 0.02;
+    const b = o.led ? 0 : (o.epais || 0.02);
     let pts;
     if (f === 'rect') pts = contour(l, h, 'rect').map(([x, y]) => [x, y + h / 2]);
     else if (f === 'arche') { pts = [[-l / 2, 0], [l / 2, 0]]; rangee(25, (i) => pts.push([cos((i / 24) * PI) * l / 2, h - l / 2 + sin((i / 24) * PI) * l / 2])); } else pts = contour(l, h, f === 'galet' ? 'galet' : 'rond', 44).map(([x, y]) => [x, y + h / 2]);
@@ -1167,6 +1258,249 @@ export const FABRIQUE = {
     a.boule('fruit1', 0, h * 0.75, 0, l * 0.13);
   },
   vaisselle(a, { l }) { rangee(4, (i) => a.tour('pot', [[l * 0.12, 0], [l * 0.3, 0.012], [l * 0.32, 0.02], [0, 0.006]], -l * 0.18, i * 0.013, 0, 24)); rangee(3, (i) => a.tour('ceramique', [[0.022, 0], [0.036, 0.03], [0.038, 0.08], [0.034, 0.08], [0.03, 0.02]], l * 0.2 + (i % 2) * 0.09, 0, (i - 1) * 0.08, 18)); },
+  /* pièces inspirées des images du tableau de la maison */
+  meubleLed(a, { l, p, h }, o) {
+    caisson(a, l, p, h, { cols: Array.from({ length: max(2, round(l / 0.6)) }, () => ({ cases: [{ t: 'p', d: 1 }] })), assise: 'suspendu', face: 'facade', bois: 'facade', dessus: 'bois', poi: 'aucune', style: o.facade || 'gorge' });
+    a.boite('lumiere', 0, -0.004, -p / 2 + 0.03, l - 0.08, 0.004, 0.014);
+    a.halo(0, -0.16, -p / 2 + 0.004, l - 0.04, 0.3);
+    a.lampe(0, -0.08, 0.1, 0.5);
+  },
+  meubleArrondi(a, { l, p, h }, o) {
+    const r = min(p * 0.72, 0.3);
+    const y0 = o.suspendu ? 0 : 0.05;
+    if (!o.suspendu) a.plaque('facade', contourAvant(l - 0.08, p - 0.05, r * 0.8), 0, 0.05, 0);
+    a.plaque('facade', contourAvant(l - 0.012, p - 0.006, r), y0, h - y0 - 0.028, 0);
+    a.plaque('bois', contourAvant(l, p, r), h - 0.028, 0.028);
+    const n = max(2, round((l - 2 * r) / 0.45));
+    rangee(n + 1, (i) => a.boite('noir', -l / 2 + r + ((l - 2 * r) * i) / n, y0 + 0.012, p / 2 - 0.0035, 0.003, h - y0 - 0.05, 0.003));
+  },
+  nicheArche(a, { l, p, h }, o) {
+    const e = 0.035;
+    const dehors = archePts(l, h);
+    const dedans = archePts(l - 2 * e, h - e, e);
+    a.panneau('fond', dedans, -p / 2, 0.01);
+    const anneau = [dehors[1], ...dehors.slice(2), dehors[0]];
+    const creux = [dedans[1], ...dedans.slice(2), dedans[0]];
+    for (let i = 0; i < anneau.length - 1; i += 1) a.panneau('bois', [anneau[i], anneau[i + 1], creux[i + 1], creux[i]], -p / 2, p);
+    a.boite('bois', 0, 0, 0, l, e, p);
+    const n = o.n || 3;
+    rangee(n, (i) => {
+      const y = e + (i * (h - l * 0.55)) / n;
+      if (i) a.boite('bois', 0, y - 0.022, 0, l - 2 * e, 0.022, p - 0.01);
+      const haut = e + ((i + 1) * (h - l * 0.55)) / n - 0.03;
+      a.boite('lumiere', 0, i === n - 1 ? h - l * 0.32 : haut, -p / 2 + 0.03, l * 0.5, 0.004, 0.01);
+      a.halo(0, (i === n - 1 ? h - l * 0.32 : haut) - 0.12, -p / 2 + 0.012, l - 2 * e - 0.02, 0.24);
+      const f = [[[0.05, 0], [0.09, 0.07], [0.08, 0.13], [0.03, 0.17], [0.04, 0.19]], [[0.04, 0], [0.1, 0.06], [0.1, 0.1], [0.035, 0.15], [0.045, 0.17]], [[0.035, 0], [0.07, 0.09], [0.04, 0.2], [0.028, 0.26], [0.036, 0.28]]][i % 3];
+      a.tour('pot', f, i % 2 ? 0.03 : -0.02, y, 0.01, 22);
+    });
+    a.lampe(0, h * 0.6, 0.12, 0.5);
+  },
+  barreSon(a, { l, p, h }) { a.coussin('noir', 0, 0, 0, l, h, p, min(h, p) * 0.42); a.boite('metal', l * 0.4, h * 0.45, p / 2 - 0.001, 0.02, 0.004, 0.002); },
+  grandPouf(a, { l, p, h }) {
+    a.boite('noir', 0, 0, 0, l - 0.12, 0.03, p - 0.12);
+    a.coussin('tissu', 0, 0.02, 0, l, h * 0.56, p, 0.07);
+    a.coussin('tissu', 0, h * 0.5, 0, l - 0.01, h * 0.5, p - 0.01, 0.09);
+    a.coussin('plaid', l * 0.18, h * 0.985, 0, l * 0.34, 0.014, p * 0.98, 0.006);
+  },
+  bougieVerre(a, { l, h }) {
+    const r = l / 2;
+    a.cyl('literie', 0, 0.006, 0, r * 0.86, r * 0.86, h * 0.55, 22);
+    a.voile('verreabat', 0, 0, 0, r * 0.94, r, h, 24);
+    a.boule('lumiere', 0, h * 0.55 + 0.02, 0, 0.006, 0.016, 0.006, 8);
+    a.lampe(0, h, 0, 0.25);
+  },
+  plateauBougie(a, { l, p, h }) {
+    a.plaque('bois', contour(l, p, 'rond', 36), 0, 0.012);
+    a.tore('bois', 0, 0.02, 0, l * 0.485, 0.011);
+    a.dans(-l * 0.16, 0.012, 0.02, 0, () => FABRIQUE.bougieVerre(a, { l: 0.09, p: 0.09, h: min(h, 0.11) }));
+    a.dans(l * 0.18, 0.012, -0.02, 0, () => { a.tour('pot', [[0.03, 0], [0.05, 0.03], [0.045, 0.06], [0.036, 0.06]], 0, 0, 0, 18); PLANTES.branches(a, l * 0.5, h * 0.8, 0, 0.05, 0); });
+  },
+  ilotCascade(a, { l, p, h }, o) {
+    const e = 0.06;
+    const pc = o.bar ? p - 0.32 : p - 0.04;
+    const zc = o.bar ? -p / 2 + 0.02 + pc / 2 : 0;
+    const n = max(2, round(l / 0.6));
+    a.dans(0, 0, zc, o.bar ? PI : 0, () => caisson(a, l - 2 * e, pc, h - e, { cols: Array.from({ length: n }, () => ({ cases: [{ t: 'p', d: 1 }] })), assise: 'socle', hp: 0.08, bois: 'facade', face: 'facade', socle: 'facade', style: o.facade || 'lisse', poi: 'aucune', sansDessus: true, sansHaut: Boolean(o.evier) }));
+    for (const s of deuxCotes) a.boite('plan', s * (l / 2 - e / 2), 0, 0, e, h - e, p);
+    if (o.evier) {
+      const t = { x: l * 0.2, z: 0, l: 0.5, p: min(0.4, p - 0.3) };
+      planPerce(a, 'plan', l, p, h - e, e, [t]);
+      bac(a, 'cuve', t.x, h - 0.001, t.z, t.l, t.p, 0.18);
+      a.dans(t.x, 0, -t.p / 2 - 0.05, 0, () => robinet(a, 0, h, 0, 0.42, 0.2));
+    } else a.boite('plan', 0, h - e, 0, l, e, p);
+    if (o.bar) {
+      a.boite('lumiere', 0, h - e - 0.005, p / 2 - 0.3, l - 2 * e - 0.04, 0.005, 0.014);
+      a.halo(0, h - e - 0.2, zc + pc / 2 + 0.008, l - 2 * e - 0.04, 0.38);
+      a.lampe(0, h - 0.2, p / 2 - 0.1, 0.5);
+    }
+  },
+  coupe(a, { l, h }) { a.tour('pot', [[l * 0.18, 0], [l * 0.34, h * 0.2], [l * 0.47, h * 0.6], [l * 0.5, h], [l * 0.475, h], [l * 0.43, h * 0.6], [l * 0.3, h * 0.26], [0, h * 0.14]], 0, 0, 0, 34); },
+  trioVases(a, { l, h }) {
+    const F = [[[0.5, 0], [0.95, 0.3], [0.8, 0.62], [0.3, 0.84], [0.34, 1], [0.24, 0.97]], [[0.6, 0], [1, 0.4], [0.85, 0.75], [0.36, 0.95], [0.4, 1], [0.3, 0.96]], [[0.7, 0], [1, 0.5], [0.7, 0.95], [0.5, 1], [0.4, 0.95]]];
+    [[-l * 0.27, h, l * 0.2, 0], [l * 0.08, h * 0.62, l * 0.19, 0.03], [l * 0.36, h * 0.36, l * 0.13, -0.02]].forEach(([x, k, r, z], i) => a.tour(i === 1 ? 'motif' : 'pot', F[i].map(([q, y]) => [q * r, y * k]), x, 0, z, 26));
+  },
+  planches(a, { l, p, h }) {
+    [[-l * 0.16, l * 0.62, h * 0.86, 0.0, 'bois'], [l * 0.18, l * 0.6, h * 0.7, 0.03, 'assise']].forEach(([x, w, k, z, lot], i) => new Incline(a, x, -p / 2 + 0.05 + z, 0.13).fait((q) => {
+      const pts = i ? contour(w, k * 0.86, 'rond', 34).map(([u, v]) => [u, v + k * 0.43]) : contour(w, k * 0.84, 'arrondi', 34).map(([u, v]) => [u, v + k * 0.42]);
+      q.panneau(lot, pts, 0, 0.018);
+      q.boite(lot, 0, k * 0.78, 0.009, 0.045, k * 0.22, 0.018);
+    }));
+  },
+  douchette(a, { h }) {
+    a.cyl('robinet', 0, h * 0.8, -0.028, 0.028, 0.028, 0.012, 18, false, PI / 2);
+    a.tige('robinet', [0, h * 0.72, 0.005], [0, h * 0.97, 0.005], 0.011);
+    a.cyl('robinet', 0, h * 0.93, 0.016, 0.02, 0.016, 0.03, 16, false, PI / 2);
+    a.tube('robinet', [[0, h * 0.72, 0.005], [0.02, h * 0.3, 0.01], [0.06, h * 0.04, 0.005], [0.1, h * 0.25, 0], [0.1, h * 0.5, -0.03]], 0.006, 26, 6);
+    a.cyl('robinet', 0.1, h * 0.5 - 0.01, -0.03, 0.02, 0.02, 0.02, 14, false, PI / 2);
+  },
+  brosse(a, { l, h }) { a.cyl('metal', 0, 0, 0, l / 2, l / 2, h * 0.36, 24); a.cyl('metal', 0, h * 0.36, 0, l * 0.46, l * 0.2, 0.012, 24); a.tige('metal', [0, h * 0.36, 0], [0, h, 0], 0.006); a.boule('metal', 0, h - 0.01, 0, 0.012); },
+  planVasque(a, { l, p, h }, o) {
+    const ht = h - 0.14;
+    const e = 0.08;
+    a.boite('plan', 0, ht - e, 0, l, e, p);
+    if (o.bas) a.boite('plan', 0, 0.3, 0, l, 0.04, p * 0.86);
+    const x = o.centre ? 0 : l * 0.18;
+    a.tour('ceramique', [[0.07, 0], [0.15, 0.025], [0.21, 0.1], [0.225, 0.14], [0.21, 0.14], [0.19, 0.1], [0.13, 0.035], [0, 0.026]], x, ht, 0.02, 34);
+    robinet(a, x, ht, -p / 2 + 0.05, 0.3, 0.15);
+    a.dans(x - 0.32, ht, -0.04, 0, () => { a.cyl('livre2', 0, 0, 0, 0.032, 0.032, 0.12, 18); a.tige('metal', [0, 0.12, 0], [0, 0.165, 0], 0.005); a.tige('metal', [0, 0.162, 0], [0, 0.158, 0.035], 0.004); });
+    if (o.bas) { rangee(3, (i) => a.coussin('coussin', -l * 0.2, 0.34 + i * 0.055, 0, 0.34, 0.055, 0.24, 0.022)); panier(a, l * 0.22, 0.34, 0, 0.3, 0.22, 0.17); }
+    a.boite('lumiere', 0, ht - e - 0.004, -p / 2 + 0.04, l - 0.1, 0.004, 0.012);
+    a.halo(0, ht - e - 0.2, -p / 2 + 0.004, l - 0.06, 0.38);
+    a.lampe(0, ht - 0.2, 0.1, 0.4);
+  },
+  statue(a, { l, h }) {
+    const r = l / 2;
+    a.boite('bois', 0, 0, 0, l * 0.86, h * 0.07, l * 0.5);
+    const y = h * 0.07;
+    // jambes croisées, buste, bras, tête et chignon
+    for (const s of deuxCotes) { a.boule('pot', s * r * 0.52, y + h * 0.09, r * 0.16, r * 0.5, h * 0.09, r * 0.32, 16); a.tube('pot', [[s * r * 0.42, y + h * 0.5, 0], [s * r * 0.62, y + h * 0.33, r * 0.1], [s * r * 0.12, y + h * 0.2, r * 0.4]], r * 0.12, 12, 8); }
+    a.tour('pot', [[r * 0.5, 0], [r * 0.52, h * 0.1], [r * 0.38, h * 0.26], [r * 0.46, h * 0.44], [r * 0.4, h * 0.52], [r * 0.15, h * 0.56], [r * 0.14, h * 0.6]], 0, y, 0, 22);
+    a.boule('pot', 0, h * 0.77, 0.004, r * 0.27, h * 0.115, r * 0.27, 18);
+    a.boule('pot', 0, h * 0.89, -0.004, r * 0.16, h * 0.05, r * 0.16, 14);
+    a.boule('pot', 0, h * 0.95, -0.004, r * 0.07, h * 0.04, r * 0.07, 10);
+  },
+  relief(a, { l, p, h }) {
+    a.boite('assise', 0, 0, -p / 2 + 0.006, l, h, 0.012);
+    const b = 0.022;
+    for (const s of deuxCotes) { a.boite('bois', s * (l / 2 - b / 2), 0, 0, b, h, p); a.boite('bois', 0, s > 0 ? h - b : 0, 0, l, b, p); }
+    const n = max(3, round(l / 0.13));
+    const m = max(4, round(h / 0.11));
+    rangee(m, (j) => rangee(n, (i) => {
+      const [w, k] = [(l - 2 * b) / n, (h - 2 * b) / m];
+      const [x, y] = [-l / 2 + b + w * (i + 0.5), b + k * (j + 0.5)];
+      const s = (i + j) % 2 ? 1 : -1;
+      const pts = [];
+      rangee(9, (q) => { const t = q / 8; pts.push([x + s * (t - 0.5) * w * 0.94, y + (t - 0.5) * k * 0.9 + sin(t * PI) * k * 0.3]); });
+      rangee(7, (q) => { const t = 1 - (q + 1) / 8; pts.push([x + s * (t - 0.5) * w * 0.94, y + (t - 0.5) * k * 0.9 - sin(t * PI) * k * 0.3]); });
+      a.panneau('bois', pts, -p / 2 + 0.012, p * 0.4);
+    }));
+  },
+  buanderie(a, { l, p, h }) {
+    a.boite('plan', 0, h - 0.04, 0, l, 0.04, p);
+    const n = max(2, round(l / 0.45));
+    a.dans(0, h - 0.04 - 0.24, 0, 0, () => caisson(a, l, p - 0.02, 0.24, { cols: Array.from({ length: max(1, round(l / 0.8)) }, () => ({ cases: [{ t: 't' }] })), assise: 'suspendu', bois: 'facade', face: 'facade', poi: 'aucune', style: 'gorge', sansDessus: true }));
+    for (const s of deuxCotes) a.boite('facade', s * (l / 2 - 0.012), 0, -0.01, 0.024, h - 0.28, p - 0.02);
+    a.boite('facade', 0, 0, -0.01, l - 0.05, 0.08, p - 0.02);
+    a.boite('facade', 0, 0.08, -p / 2 + 0.006, l - 0.05, h - 0.36, 0.012);
+    rangee(n, (i) => panier(a, -l / 2 + 0.03 + ((l - 0.06) / n) * (i + 0.5), 0.082, 0.01, (l - 0.06) / n - 0.04, p - 0.12, min(0.34, h * 0.38)));
+  },
+  tringle(a, { l, p, h }, o) {
+    const y = h - 0.02;
+    for (const s of deuxCotes) { a.tige('metal', [s * (l / 2 - 0.02), y, -p / 2], [s * (l / 2 - 0.02), y, 0], 0.008); a.cyl('metal', s * (l / 2 - 0.02), y - 0.006, -p / 2 + 0.006, 0.022, 0.022, 0.012, 16, false, PI / 2); }
+    a.tige('metal', [-l / 2, y, 0], [l / 2, y, 0], 0.01);
+    if (o.garni) rangee(5, (i) => cintre(a, -l * 0.3 + i * l * 0.12, y, h * [0.7, 0.62, 0.74, 0.58, 0.68][i] - 0.08, ['livre2', 'livre1', 'livre2', 'livre3', 'livre2'][i]));
+  },
+  placardMesure(a, { l, p, h }, o) {
+    a.boite('facade', 0, 0, -0.012, l, h, p - 0.024);
+    a.boite('noir', 0, 0, p / 2 - 0.026, l - 0.01, 0.05, 0.004);
+    const n = max(2, round(l / 0.45));
+    const w = l / n;
+    rangee(n, (i) => {
+      const x = -l / 2 + w * (i + 0.5);
+      if (o.lames) { const m = max(2, round(w / 0.11)); rangee(m, (q) => a.boite('facade', x - w / 2 + 0.002 + ((w - 0.004) / m) * (q + 0.5), 0.055, p / 2 - 0.012, (w - 0.004) / m - 0.004, h - 0.06, 0.02)); } else a.boite('facade', x, 0.055, p / 2 - 0.012, w - 0.004, h - 0.06, 0.02);
+      if (!o.lames) a.boite('metal', x + (i % 2 ? -1 : 1) * (w / 2 - 0.022), h * 0.3, p / 2 + 0.004, 0.014, h * 0.42, 0.014);
+    });
+  },
+  biblioLed(a, { l, p, h }) {
+    const c = max(1, round(l / 0.7));
+    const n = max(3, round(h / 0.36));
+    caisson(a, l, p, h, { cols: Array.from({ length: c }, () => ({ cases: Array.from({ length: n }, () => ({ t: 'o' })) })), assise: 'socle', hp: 0.05 });
+    const pas = (h - 0.022 - 0.05) / n;
+    rangee(c, (k) => rangee(n, (i) => {
+      const x = -l / 2 + (l / c) * (k + 0.5);
+      const y = 0.05 + pas * (i + 1) - 0.014;
+      a.boite('lumiere', x, y, p / 2 - 0.05, l / c - 0.06, 0.004, 0.01);
+      a.halo(x, y - pas * 0.45, -p / 2 + 0.014, l / c - 0.05, pas * 0.86);
+      a.dans(x, 0, 0, 0, () => garnir(a, i + k * 3 + 1, 0.05 + pas * i + 0.022, l / c, 0));
+    }));
+    a.lampe(0, h * 0.55, 0.15, 0.7);
+  },
+  bureauArrondi(a, { l, p, h }) {
+    const H = h - 0.045;
+    a.plaque('plateau', contourAvant(l, p, p * 0.42), H, 0.045);
+    // caisson galbé à droite, joue pleine à gauche
+    a.dans(l / 2 - 0.29, 0, 0, 0, () => {
+      a.plaque('facade', contourAvant(0.52, p - 0.08, p * 0.34), 0.03, H - 0.03, 0);
+      a.plaque('noir', contourAvant(0.48, p - 0.12, p * 0.3), 0, 0.03, 0);
+      a.boite('noir', -0.02, H * 0.52, p / 2 - 0.0425, 0.36, 0.003, 0.004);
+    });
+    a.dans(-l / 2 + 0.12, 0, 0, 0, () => a.plaque('structure', contourAvant(0.12, p - 0.1, 0.055), 0, H, 0));
+  },
+  bureauPlein(a, { l, p, h }) {
+    a.boite('plateau', 0, h - 0.05, 0, l, 0.05, p);
+    for (const s of deuxCotes) a.boite('structure', s * (l / 2 - 0.025), 0, 0, 0.05, h - 0.05, p);
+    a.boite('structure', 0, h * 0.35, -p / 2 + 0.02, l - 0.1, h * 0.6 - 0.05, 0.02);
+    a.dans(l / 2 - 0.29, h - 0.05 - 0.13, 0, 0, () => caisson(a, 0.46, p - 0.06, 0.13, { cols: [{ cases: [{ t: 't' }] }], assise: 'suspendu', bois: 'structure', face: 'facade', sansDessus: true, poi: 'aucune', style: 'gorge' }));
+  },
+  persan(a, { l, p, h }) {
+    const e = min(h, 0.03);
+    a.plaque('tapis', contour(l, p, 'rect'), 0, e, 0.003);
+    const cadre = (lot, k, q, w) => { for (const s of deuxCotes) { a.boite(lot, 0, e, s * (p / 2 - q), l - 2 * q + w, 0.0012 * k, w); a.boite(lot, s * (l / 2 - q), e, 0, w, 0.0012 * k, p - 2 * q); } };
+    cadre('motif', 1, 0.05, 0.03);
+    cadre('motif2', 1, 0.14, 0.09);
+    cadre('motif', 1, 0.22, 0.02);
+    const fleur = (x, z, r, lot, n = 8) => { rangee(n, (i) => { const t = (i / n) * PI * 2; a.dans(x + cos(t) * r * 0.55, e, z + sin(t) * r * 0.55, -t, () => a.plaque(lot, contour(r * 0.86, r * 0.34, 'rond', 10), 0, 0.0025, 0)); }); a.cyl(lot === 'motif' ? 'motif2' : 'motif', x, e, z, r * 0.22, r * 0.22, 0.0034, 12); };
+    // bordure de petites fleurs, médaillon central et semis
+    const nx = max(4, round((l - 0.28) / 0.24));
+    const nz = max(3, round((p - 0.28) / 0.24));
+    rangee(nx + 1, (i) => { for (const s of deuxCotes) fleur(-(l - 0.28) / 2 + ((l - 0.28) * i) / nx, s * (p / 2 - 0.14), 0.045, 'motif', 5); });
+    rangee(nz - 1, (i) => { for (const s of deuxCotes) fleur(s * (l / 2 - 0.14), -(p - 0.28) / 2 + ((p - 0.28) * (i + 1)) / nz, 0.045, 'motif', 5); });
+    const k = min(l, p);
+    a.plaque('motif2', contour(k * 0.62, k * 0.44, 'rond', 36), e, 0.0015, 0);
+    fleur(0, 0, k * 0.17, 'motif', 12);
+    for (const s of deuxCotes) for (const q of deuxCotes) { fleur(s * l * 0.29, q * p * 0.2, k * 0.075, 'motif', 7); fleur(s * l * 0.17, q * p * 0.29, k * 0.05, 'motif2', 6); fleur(s * l * 0.35, 0, k * 0.055, 'motif2', 6); }
+  },
+  galerie(a, { l, p, h }) {
+    const T = [[0, 0.42, 0.3, 0.58, 'arches'], [0.33, 0.55, 0.3, 0.45, 'formes'], [0.66, 0.36, 0.34, 0.64, 'feuille'], [0.02, 0, 0.36, 0.38, 'soleil'], [0.41, 0, 0.22, 0.5, 'lignes'], [0.67, 0.02, 0.28, 0.3, 'formes']];
+    for (const [x, y, w, k, d] of T) a.dans(-l / 2 + (x + w / 2) * l, y * h, 0, 0, () => FABRIQUE.tableau(a, { l: w * l, p, h: k * h }, { dessin: d }));
+  },
+  verriere(a, { l, p, h }, o) {
+    a.boite('miroir', 0, 0.01, -p / 2 + 0.008, l - 0.02, h - 0.02, 0.006);
+    const b = 0.022;
+    const [n, m] = [o.nx || 3, o.ny || 4];
+    rangee(n + 1, (i) => a.boite('cadre', -l / 2 + b / 2 + ((l - b) * i) / n, 0, 0, i % n ? b * 0.7 : b, h, p));
+    rangee(m + 1, (j) => a.boite('cadre', 0, ((h - b) * j) / m, 0, l, j % m ? b * 0.7 : b, p));
+  },
+  bancGarni(a, { l, p, h }) {
+    FABRIQUE.banc(a, { l, p, h }, { tissu: true });
+    a.coussin('plaid', l * 0.2, h - 0.004, 0, l * 0.34, 0.016, p + 0.03, 0.007);
+    a.boite('plaid', l * 0.2, h - 0.24, p / 2 + 0.012, l * 0.34, 0.25, 0.012);
+    rangee(14, (i) => a.boite('plaid', l * 0.2 - l * 0.165 + (i * l * 0.33) / 13, h - 0.29, p / 2 + 0.012, 0.005, 0.05, 0.005));
+    a.dans(-l * 0.2, h + 0.002, 0, 0, () => FABRIQUE.plateauBougie(a, { l: 0.32, p: 0.32, h: 0.16 }));
+  },
+  lanterne(a, { l, h }) {
+    const r = l / 2;
+    const k = l * 1.35;
+    a.cyl('metal', 0, h - 0.025, 0, 0.05, 0.05, 0.025, 20);
+    a.tige('noir', [0, h - 0.01, 0], [0, k, 0], 0.003);
+    const F = [[0.55, 0], [0.92, 0.22], [1, 0.45], [0.86, 0.72], [0.42, 0.93], [0.24, 1]];
+    const n = 22;
+    rangee(n, (i) => { const t = (i / n) * PI * 2; a.tube('abat', F.map(([q, y]) => [cos(t) * q * r, y * k, sin(t) * q * r]), 0.0045, 12, 5); });
+    for (const [q, y] of F) a.tore('abat', 0, y * k, 0, q * r, 0.006, PI / 2, 26);
+    a.boule('lumiere', 0, k * 0.5, 0, 0.045);
+    a.tige('metal', [0, k * 0.55, 0], [0, k, 0], 0.012);
+    a.lampe(0, k * 0.4, 0, 1);
+  },
   poubelle(a, { l, h }) { a.cyl('metal', 0, 0, 0, l / 2, l / 2, h - 0.05, 28); a.tour('metal', [[l / 2, h - 0.05], [l * 0.47, h - 0.012], [0, h]], 0, 0, 0, 28); a.boite('noir', 0, 0.01, l / 2, 0.09, 0.02, 0.05); }
 };
 
@@ -1225,6 +1559,9 @@ function oeuvre(a, nom, l, h) {
     disque('motif2', l * 0.12, h * 0.22, m * 0.26, 0);
     a.boite('motif', 0, -h * 0.46, 0.003, 0.006, h * 0.86, 0.002);
     rangee(9, (i) => { const y = -h * 0.3 + i * h * 0.075; const k = m * (0.36 - i * 0.02); for (const s of deuxCotes) a.panneau('motif', [[0, y], [s * k * 0.45, y + k * 0.42], [s * k, y + k * 0.62], [s * k * 0.62, y + k * 0.2]], 0.002, 0.002); });
+  } else if (nom === 'rameau') {
+    a.tube('motif', [[-l * 0.04, -h * 0.46, 0.002], [l * 0.03, -h * 0.05, 0.002], [-l * 0.01, h * 0.42, 0.002]], 0.0025, 18, 5);
+    rangee(7, (i) => { const y = -h * 0.26 + i * h * 0.1; for (const s of deuxCotes) { const k = m * (0.34 - i * 0.022); a.panneau('motif', [[0, y], [s * k * 0.35, y + k * 0.5], [s * k * 0.9, y + k * 0.78], [s * k * 0.8, y + k * 0.36], [s * k * 0.4, y + k * 0.06]], 0.002, 0.002); } });
   } else if (nom === 'soleil') {
     disque('motif', 0, h * 0.18, m * 0.27, 0.001);
     rangee(3, (i) => { const pts = [[-l / 2, -h / 2], [l / 2, -h / 2]]; rangee(15, (q) => pts.push([l / 2 - (l * q) / 14, -h * (0.02 + i * 0.13) + sin((q / 14) * PI * (1.4 + i * 0.5) + i) * h * 0.05])); a.panneau(['motif2', 'motif', 'cadre'][i], pts, 0.003 + i * 0.002, 0.0015); });

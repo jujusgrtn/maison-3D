@@ -1,12 +1,17 @@
 /* Pose des meubles : murs, voisins, hauteur, recherche d'une place libre.
    La position d'un meuble est mesurée depuis le coin haut gauche de sa pièce. */
 import { modele } from './catalogue.js';
-import { brut, horizontal, ligne, net, resoudre } from './plan.js';
+import { brut, foyer, horizontal, ligne, net, resoudre, tremies } from './plan.js';
 
 const RAD = Math.PI / 180;
 export const ROT = { N: 0, S: 180, O: 90, E: -90 };
 const COTES = ['N', 'E', 'S', 'O'];
 const AIMANT = 0.09;
+
+/** Limites d'une dimension, en mètres : assez larges pour un meuble sur mesure. */
+export function bornesTaille(mod, i) {
+  return [Math.max(0.005, mod.dim[i] * 0.35), Math.max(mod.dim[i] * 2.6, 0.3)];
+}
 
 export function pieceDe(niveau, m) { return niveau.pieces.find((p) => p.id === m.piece); }
 
@@ -39,6 +44,38 @@ const rectangle = (projet, niveau, m) => {
   return { x0: p.x - d.x, x1: p.x + d.x, y0: p.y - d.y, y1: p.y + d.y };
 };
 
+/** Dessus de cheminée sous un point : hauteur et profondeur disponible devant la hotte. */
+function surCheminee(projet, niveau, idPiece, x, y) {
+  for (const o of niveau.objets) {
+    if (o.piece !== idPiece) continue;
+    const q = foyer(projet, niveau, o);
+    const [a, p] = q.horiz ? [x, (y - q.d) * q.s] : [y, (x - q.d) * q.s];
+    const dans = (z) => a >= z.a[0] - 0.02 && a <= z.a[1] + 0.02 && p >= -0.01 && p <= z.p + 0.02;
+    const face = q.hotte && a > q.hotte.bas[0] - 0.02 && a < q.hotte.bas[1] + 0.02 ? q.hotte.p0 : 0;
+    if (dans(q.poutre)) return { q, a, p, z: q.poutre, face };
+    if (dans(q.tablette)) return { q, a, p, z: q.tablette, face: 0 };
+  }
+  return null;
+}
+/** Cadre accroché sur la hotte : de combien il avance et s'incline. */
+export function surHotte(projet, niveau, m) {
+  if (modele(m.modele).pose !== 'mur' || modele(m.modele).rideau) return null;
+  const cote = coteDe(m);
+  for (const o of niveau.objets) {
+    if (o.piece !== m.piece || o.cote !== cote) continue;
+    const q = foyer(projet, niveau, o);
+    if (!q.hotte) continue;
+    const p = position(projet, niveau, m);
+    const a = q.horiz ? p.x : p.y;
+    const z = altitude(projet, niveau, m);
+    if (z < 1.1 || a < q.hotte.bas[0] || a > q.hotte.bas[1]) continue;
+    const pente = (q.hotte.p0 - q.hotte.p1) / (q.H - 1.16);
+    const avance = q.hotte.p0 - pente * Math.max(0, z - 1.16) + 0.002;
+    return { dx: q.horiz ? 0 : q.s * avance, dy: q.horiz ? q.s * avance : 0, angle: -Math.atan(pente) };
+  }
+  return null;
+}
+
 /** Hauteur du bas du meuble au-dessus du sol. */
 export function altitude(projet, niveau, m) {
   const mod = modele(m.modele);
@@ -48,7 +85,8 @@ export function altitude(projet, niveau, m) {
   if (mod.pose === 'mur') return Math.max(0, Math.min(mod.z, H - m.dim[2]));
   if (mod.pose !== 'dessus') return 0;
   const p = position(projet, niveau, m);
-  let haut = 0;
+  const foyerIci = surCheminee(projet, niveau, m.piece, p.x, p.y);
+  let haut = foyerIci ? foyerIci.z.y : 0;
   for (const s of niveau.meubles) {
     const ms = modele(s.modele);
     if (s === m || s.id === m.id || !ms.support || s.piece !== m.piece) continue;
@@ -134,6 +172,20 @@ export function amener(projet, niveau, m, x, y) {
       poser(projet, niveau, m, px, py);
     }
   }
+  if (mod.pose === 'dessus') {
+    // sur la poutre de la cheminée, l'objet se range devant la hotte
+    const p = position(projet, niveau, m);
+    const f = surCheminee(projet, niveau, m.piece, p.x, p.y);
+    if (f) {
+      if (mod.adosse && !m.libre) m.rot = ROT[f.q.cote];
+      const d = demi(m);
+      const [large, fond] = f.q.horiz ? [d.x, d.y] : [d.y, d.x];
+      const v = Math.min(Math.max(f.p, f.face + fond), Math.max(f.face + fond, f.z.p - fond));
+      const a = Math.min(Math.max(f.a, f.z.a[0] + Math.min(large, 0.1)), f.z.a[1] - Math.min(large, 0.1));
+      const c = f.q.d + f.q.s * v;
+      if (f.q.horiz) poser(projet, niveau, m, a, c); else poser(projet, niveau, m, c, a);
+    }
+  }
   if (mod.pose === 'plafond' || mod.pose === 'dessus' || mod.tapis) return;
   // contre les voisins
   const a = rectangle(projet, niveau, m);
@@ -214,6 +266,7 @@ function gene(projet, niveau, m) {
   }
   if (mod.tapis || mod.rideau || mod.pose === 'plafond' || mod.pose === 'dessus') return total;
   const piece = pieceDe(niveau, m);
+  for (const t of tremies(projet, projet.niveaux.indexOf(niveau))) total += aire(t) * 6;
   for (const o of niveau.ouvertures) {
     const t = resoudre(projet, niveau, o);
     if (!t || (t.piece !== piece && t.voisin !== piece)) continue;
@@ -225,7 +278,8 @@ function gene(projet, niveau, m) {
     total += aire(b) * 6;
   }
   for (const f of niveau.objets) {
-    if (f.piece !== piece.id) continue;
+    // un cadre peut s'accrocher sur la hotte
+    if (f.piece !== piece.id || (mod.pose === 'mur' && za[0] >= 1.16)) continue;
     const l = ligne(projet, piece, f.cote);
     const s = f.cote === 'N' || f.cote === 'O' ? 1 : -1;
     const u = Math.min(Math.max(l.a0 + f.pos, l.a0 + 0.95), l.a1 - 0.95);
@@ -321,6 +375,21 @@ export function placer(projet, niveau, m) {
     }
   }
   if (mod.pose !== 'dessus' && associer(projet, niveau, m)) return;
+  if (mod.pose === 'dessus' && mod.cheminee) {
+    const o = niveau.objets.find((x) => x.piece === piece.id);
+    if (o) {
+      const q = foyer(projet, niveau, o);
+      const milieu = (q.poutre.a[0] + q.poutre.a[1]) / 2;
+      const demiL = (q.poutre.a[1] - q.poutre.a[0]) / 2 - m.dim[0] / 2;
+      m.rot = ROT[q.cote];
+      for (const k of [0, -0.62, 0.62, -0.95, 0.95, -0.35, 0.35]) {
+        const [a, c] = [milieu + k * Math.max(0, demiL), q.d + q.s * ((q.hotte ? q.hotte.p0 : 0) + m.dim[1] / 2 + 0.01)];
+        amener(projet, niveau, m, q.horiz ? a : c, q.horiz ? c : a);
+        if (gene(projet, niveau, m) < 0.002) return;
+      }
+      return;
+    }
+  }
   if (mod.pose === 'dessus') {
     const prefere = (v) => (mod.type === 'Télévision' && modele(v.modele).type === 'Meuble TV') || (mod.type === 'Informatique' && modele(v.modele).type === 'Bureau') || (mod.type === 'Coussin' && ['Canapé', 'Lit'].includes(modele(v.modele).type));
     const assise = (v) => ['Canapé', 'Lit', 'Chaise', 'Tabouret', 'Banc', 'Pouf'].includes(modele(v.modele).type);

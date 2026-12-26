@@ -36,7 +36,11 @@ export const MATIERES = {
   zellige: { nom: 'Zellige', palette: NEUTRES, dessin: 'zellige', taille: 0.4, brillant: 0.4 },
   miroir: { nom: 'Miroir', palette: [['#dfe7e8', 'Clair'], ['#c9b79a', 'Bronze']], reflet: 0.62 },
   verre: { nom: 'Verre', palette: [['#e4f0f0', 'Clair'], ['#c9a377', 'Ambré'], ['#8a9a90', 'Fumé']], transparent: 0.32 },
-  papier: { nom: 'Papier', palette: NEUTRES }
+  parement: { nom: 'Parement', palette: [['#d8c7ad', 'Pierre claire'], ['#f1ebe0', 'Blanc'], ['#b9a58b', 'Sable'], ['#9a948a', 'Gris'], ['#6d6660', 'Ardoise'], ['#b98a66', 'Ocre']], dessin: 'parement', taille: 1.2 },
+  brique: { nom: 'Brique', palette: [['#a9593b', 'Rouge'], ['#c98a63', 'Rosée'], ['#efe6d8', 'Blanchie'], ['#8a7460', 'Taupe'], ['#4a4644', 'Noire']], dessin: 'brique', taille: 0.88 },
+  papier: { nom: 'Papier', palette: NEUTRES },
+  feuillage: { nom: 'Feuillage', palette: [['#5f7d4a', 'Vert'], ['#8fa585', 'Vert clair'], ['#46603c', 'Vert foncé'], ['#a7b77a', 'Vert tendre'], ['#6f8f8a', 'Bleuté'], ['#dcc6a0', 'Séché'], ['#b9804f', 'Automne'], ['#8a4b52', 'Pourpre'], ['#d9a0a4', 'Rose'], ['#f1ece0', 'Blanc']], double: true },
+  lumiere: { nom: 'Lumière', palette: [['#fff3d6', 'Blanc chaud'], ['#ffffff', 'Blanc neutre'], ['#dcecff', 'Blanc froid'], ['#ffd08a', 'Ambre'], ['#ffb48a', 'Corail'], ['#f3b6d0', 'Rose'], ['#b9c8ff', 'Bleu'], ['#bfe8c6', 'Vert']], allume: true }
 };
 /** Choix proposés selon l'usage d'une partie du meuble. */
 export const USAGES = {
@@ -48,14 +52,21 @@ export const USAGES = {
   plan: ['bois', 'pierre', 'marbre', 'terrazzo', 'beton', 'laque', 'metal'],
   metal: ['metal', 'laque', 'bois'],
   robinet: ['metal'],
+  poignee: ['metal', 'laque', 'bois', 'ceramique'],
   fibre: ['jute', 'rotin', 'cannage', 'lin'],
   tapis: ['jute', 'boucle', 'lin'],
   abat: ['rotin', 'lin', 'papier', 'metal', 'laque', 'verre', 'terre'],
   pot: ['terre', 'ceramique', 'beton', 'jute', 'rotin'],
   ceramique: ['ceramique', 'pierre', 'terre', 'beton'],
-  mural: ['zellige', 'ceramique', 'marbre', 'pierre', 'terrazzo', 'bois', 'metal'],
+  mural: ['zellige', 'ceramique', 'marbre', 'pierre', 'parement', 'brique', 'beton', 'terrazzo', 'laque', 'bois', 'metal'],
+  voile: ['verre', 'lin'],
   papier: ['papier'],
-  menuiserie: ['laque', 'bois', 'metal']
+  menuiserie: ['laque', 'bois', 'metal'],
+  objet: ['laque', 'bois', 'lin', 'metal'],
+  feuillage: ['feuillage'],
+  lumiere: ['lumiere'],
+  miroir: ['miroir'],
+  vitre: ['verre']
 };
 
 /* ---------- dessins ---------- */
@@ -291,6 +302,66 @@ const DESSINS = {
     grain(g, 256, 256, 1500, 0.1, r);
     return c;
   },
+  parement() {
+    const [c, g] = toile(512);
+    const r = alea(43);
+    g.fillStyle = gris(120);
+    g.fillRect(0, 0, 512, 512);
+    let y = 0;
+    const rangs = [38, 52, 30, 46, 40, 56, 34, 48, 44, 36, 50, 38];
+    for (const h of rangs) {
+      const depart = r() * 90;
+      let x = -depart;
+      const l0 = [];
+      while (x < 512 - depart - 40) { const l = 60 + r() * 110; l0.push(l); x += l; }
+      l0.push(Math.max(20, 512 - depart - x));
+      x = -depart;
+      for (const l of l0) {
+        const v = 200 + r() * 52;
+        const d = g.createLinearGradient(0, y, 0, y + h);
+        d.addColorStop(0, gris(Math.min(255, v + 10)));
+        d.addColorStop(0.75, gris(v));
+        d.addColorStop(1, gris(v - 34));
+        const taches = [r() * l, r() * h, r() * l, r() * h];
+        for (const q of [x, x + 512]) {
+          g.fillStyle = d;
+          g.beginPath();
+          g.roundRect(q + 1.5, y + 1.5, l - 3, h - 3, 5);
+          g.fill();
+          g.fillStyle = gris(90, 0.1);
+          g.beginPath();
+          g.ellipse(q + taches[0], y + taches[1], 12, 5, 0.3, 0, 7);
+          g.ellipse(q + taches[2], y + taches[3], 8, 4, -0.4, 0, 7);
+          g.fill();
+        }
+        x += l;
+      }
+      y += h;
+    }
+    grain(g, 512, 512, 5000, 0.14, r);
+    return c;
+  },
+  brique() {
+    const [c, g] = toile(512);
+    const r = alea(47);
+    g.fillStyle = gris(228);
+    g.fillRect(0, 0, 512, 512);
+    const [w, h] = [128, 42.667];
+    for (let j = 0; j < 12; j += 1) for (let i = 0; i < 4; i += 1) {
+      const v = 165 + r() * 75;
+      const x = i * w + (j % 2) * (w / 2);
+      for (const q of [x, x - 512]) {
+        g.fillStyle = gris(v);
+        g.fillRect(q + 3, j * h + 3, w - 6, h - 6);
+        g.fillStyle = gris(255, 0.12);
+        g.fillRect(q + 3, j * h + 3, w - 6, 3);
+        g.fillStyle = gris(0, 0.12);
+        g.fillRect(q + 3, j * h + h - 7, w - 6, 4);
+      }
+    }
+    grain(g, 512, 512, 6000, 0.16, r);
+    return c;
+  },
   zellige() {
     const [c, g] = toile(256);
     const r = alea(37);
@@ -315,11 +386,12 @@ const MURS_MOTIFS = {
   peinture: { nom: 'Peinture', motifs: { mate: 'Mate', chaux: 'Effet chaux' }, c: '#f7f3ec' },
   papier: { nom: 'Papier peint', motifs: { rayures: 'Rayures', feuillage: 'Feuillage', arches: 'Arches', gouttes: 'Gouttes', lignes: 'Lignes fines' }, c: '#efe6d8', c2: '#c8744a' },
   lambris: { nom: 'Lambris', motifs: { planches: 'Planches', tasseaux: 'Tasseaux', soubassement: 'Soubassement' }, c: '#e3c9a3', c2: '#f7f3ec' },
-  carrelage: { nom: 'Carrelage', motifs: { metro: 'Métro', carre: 'Carré 10', zellige: 'Zellige', grand: 'Grand format', hexagone: 'Hexagone', ciment: 'Carreau de ciment' }, c: '#efe6d8', c2: '#c8744a' }
+  carrelage: { nom: 'Carrelage', motifs: { metro: 'Métro', carre: 'Carré', zellige: 'Zellige', grand: 'Grand format', hexagone: 'Hexagone', ciment: 'Carreau de ciment', ecailles: 'Écailles' }, c: '#efe6d8', c2: '#c8744a' },
+  mineral: { nom: 'Pierre et brique', motifs: { parement: 'Parement', brique: 'Brique', travertin: 'Travertin', beton: 'Béton' }, c: '#d8c7ad' }
 };
 const SOLS_MOTIFS = {
   parquet: { nom: 'Parquet', motifs: { lames: 'Lames', chevron: 'Point de Hongrie', batons: 'Bâtons rompus', damier: 'Damier' }, c: '#cfa878' },
-  carrelage: { nom: 'Carrelage', motifs: { grand: 'Grand format 60', carre: 'Carré 30', hexagone: 'Hexagone', tomette: 'Tomette', ciment: 'Carreau de ciment', rosace: 'Rosace', damier: 'Damier' }, c: '#e3d3bd', c2: '#a94f2c' },
+  carrelage: { nom: 'Carrelage', motifs: { grand: 'Grand format', carre: 'Carré', hexagone: 'Hexagone', tomette: 'Tomette', ciment: 'Carreau de ciment', rosace: 'Rosace', damier: 'Damier' }, c: '#e3d3bd', c2: '#a94f2c' },
   beton: { nom: 'Béton', motifs: { cire: 'Ciré', brut: 'Brut' }, c: '#b9b5ae' },
   moquette: { nom: 'Moquette', motifs: { rase: 'Rase', boucle: 'Bouclée', chine: 'Chinée' }, c: '#cdb597' }
 };
@@ -330,6 +402,23 @@ export function bicolore(t, motif) {
   return DEUX_COULEURS.has(motif) || (t === 'carrelage' && motif === 'damier');
 }
 export const PALETTE_BOIS = BOIS;
+
+/** Taille d'origine d'un carreau, en mètres : [largeur, hauteur]. */
+const CARREAUX = {
+  mur: { metro: [0.2, 0.1], carre: [0.1, 0.1], zellige: [0.1, 0.1], grand: [1.2, 0.6], hexagone: [0.19, 0.22], ciment: [0.2, 0.2], ecailles: [0.14, 0.14] },
+  sol: { grand: [0.6, 0.6], carre: [0.3, 0.3], hexagone: [0.19, 0.22], tomette: [0.173, 0.2], ciment: [0.2, 0.2], rosace: [0.2, 0.2], damier: [0.3, 0.3] }
+};
+/** Taille d'un carreau du revêtement, ou null s'il n'est pas fait de carreaux. */
+export function tailleCarreau(quoi, f) {
+  const base = f.t === 'carrelage' ? CARREAUX[quoi][f.motif] : (f.t === 'parquet' && f.motif === 'damier' ? [0.45, 0.45] : null);
+  if (!base) return null;
+  const k = f.k ? f.k / base[0] : 1;
+  return [base[0] * k, base[1] * k];
+}
+const echelle = (quoi, f) => {
+  const t = f.k && tailleCarreau(quoi, { ...f, k: 0 });
+  return t ? f.k / t[0] : 1;
+};
 
 function hexa(g, l, h, cote, fond, joint, r) {
   const w = Math.sqrt(3) * cote;
@@ -558,8 +647,37 @@ function dessinerRevetement(quoi, t, motif, c, c2) {
     }
     return [k, 0.5, 1];
   }
+  if (t === 'mineral') {
+    const taille = { parement: 1.2, brique: 0.88, travertin: 1.4, beton: 1.8 }[motif];
+    return [DESSINS[motif === 'travertin' ? 'pierre' : motif](), taille, taille, true];
+  }
   if (t === 'carrelage') {
     const joint = '#cfc8bc';
+    if (motif === 'ecailles') {
+      // chaque rang recouvre celui du dessous ; raccord tous les deux rangs
+      const [k, g] = toile(256);
+      g.fillStyle = c;
+      g.fillRect(0, 0, 256, 256);
+      for (let j = 5; j >= -2; j -= 1) for (let i = -1; i < 3; i += 1) {
+        const [x, y] = [i * 128 + 64 + (((j % 2) + 2) % 2) * 64, j * 64];
+        const v = alea((((i + (((j % 2) + 2) % 2 ? 1 : 0)) % 2) + 2) * 7 + (((j % 4) + 4) % 4) * 31 + 3)();
+        g.beginPath();
+        g.arc(x, y, 63, 0, Math.PI);
+        g.lineTo(x - 63, y - 64);
+        g.lineTo(x + 63, y - 64);
+        g.closePath();
+        g.fillStyle = c;
+        g.fill();
+        g.fillStyle = gris(v > 0.5 ? 255 : 0, Math.abs(v - 0.5) * 0.16);
+        g.fill();
+        g.strokeStyle = 'rgba(120,108,92,.5)';
+        g.lineWidth = 2.4;
+        g.beginPath();
+        g.arc(x, y, 63, 0, Math.PI);
+        g.stroke();
+      }
+      return [k, 0.28, 0.28];
+    }
     if (motif === 'ciment' || motif === 'rosace') {
       const [k, g] = toile(256);
       motifCiment(g, 256, c, c2, motif === 'rosace');
@@ -729,7 +847,13 @@ export function matiere(choix) {
   const cle = `m/${choix.m}/${choix.c}`;
   let mat = materiaux.get(cle);
   if (mat) return mat;
+  if (def.allume) {
+    mat = new THREE.MeshBasicMaterial({ color: choix.c });
+    materiaux.set(cle, mat);
+    return mat;
+  }
   const options = { color: choix.c };
+  if (def.double) options.side = THREE.DoubleSide;
   if (def.dessin) options.map = texture(`d/${def.dessin}/${def.taille}`, DESSINS[def.dessin], def.taille, def.dessin === 'bois' ? def.taille / 2 : def.taille);
   if (def.transparent) Object.assign(options, { transparent: true, opacity: def.transparent, depthWrite: false, side: THREE.DoubleSide });
   if (def.reflet || def.brillant) {
@@ -742,7 +866,6 @@ export function matiere(choix) {
   return mat;
 }
 const SPECIAUX = {
-  lumiere: () => new THREE.MeshBasicMaterial({ color: '#fff3d6' }),
   halo: () => {
     const [c, g] = toile(4, 64);
     const d = g.createLinearGradient(0, 0, 0, 64);
@@ -754,17 +877,8 @@ const SPECIAUX = {
     t.colorSpace = THREE.SRGBColorSpace;
     return new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, side: THREE.DoubleSide });
   },
-  feuille: () => new THREE.MeshLambertMaterial({ color: '#5f7d4a', side: THREE.DoubleSide }),
-  feuilleclaire: () => new THREE.MeshLambertMaterial({ color: '#8fa585', side: THREE.DoubleSide }),
-  pampa: () => new THREE.MeshLambertMaterial({ color: '#dcc6a0', side: THREE.DoubleSide }),
   terreau: () => new THREE.MeshLambertMaterial({ color: '#4a382b' }),
-  tronc: () => new THREE.MeshLambertMaterial({ color: '#7a5d44' }),
-  ecran: () => new THREE.MeshLambertMaterial({ color: '#15181a', envMap: reflets, reflectivity: 0.1 }),
-  noir: () => new THREE.MeshLambertMaterial({ color: '#232526' }),
-  blanc: () => new THREE.MeshLambertMaterial({ color: '#fbfaf7' }),
-  inox: () => matiere({ m: 'metal', c: '#c3c7c8' }),
-  verre: () => matiere({ m: 'verre', c: '#e4f0f0' }),
-  literie: () => matiere({ m: 'lin', c: '#fbf8f2' })
+  ecran: () => new THREE.MeshLambertMaterial({ color: '#15181a', envMap: reflets, reflectivity: 0.1 })
 };
 export function special(nom) {
   const cle = `s/${nom}`;
@@ -780,12 +894,13 @@ export const estSpecial = (nom) => Object.hasOwn(SPECIAUX, nom);
 /** Matériau d'un mur ou d'un sol : { t: type, motif, c, c2 }. */
 export function revetement(quoi, f) {
   const c2 = bicolore(f.t, f.motif) ? f.c2 : '';
-  const cle = `r/${quoi}/${f.t}/${f.motif}/${f.c}/${c2}`;
+  const e = echelle(quoi, f);
+  const cle = `r/${quoi}/${f.t}/${f.motif}/${f.c}/${c2}/${e.toFixed(4)}`;
   let mat = materiaux.get(cle);
   if (mat) return mat;
   const d = dessinerRevetement(quoi, f.t, f.motif, f.c, f.c2 || f.c);
   if (!d) mat = new THREE.MeshLambertMaterial({ color: f.c });
-  else mat = new THREE.MeshLambertMaterial({ color: d[3] ? f.c : '#ffffff', map: texture(cle, () => d[0], d[1], d[2]) });
+  else mat = new THREE.MeshLambertMaterial({ color: d[3] ? f.c : '#ffffff', map: texture(cle, () => d[0], d[1] * e, d[2] * e) });
   materiaux.set(cle, mat);
   return mat;
 }
@@ -830,7 +945,9 @@ export function decrireRevetement(quoi, f) {
     return p ? p[1].toLowerCase() : c;
   };
   const base = `${def.nom}, ${def.motifs[f.motif].toLowerCase()}, ${nom(f.c)}`;
-  return bicolore(f.t, f.motif) ? `${base} et ${nom(f.c2)}` : base;
+  const t = tailleCarreau(quoi, f);
+  const cm = (v) => Math.round(v * 100);
+  return `${base}${bicolore(f.t, f.motif) ? ` et ${nom(f.c2)}` : ''}${t ? `, carreaux de ${cm(t[0])} × ${cm(t[1])} cm` : ''}`;
 }
 
 /** Décor flou réfléchi par les métaux et les miroirs. */

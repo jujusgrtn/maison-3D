@@ -5,14 +5,15 @@ import {
   peutAnnuler, peutRetablir, pieceActive, prevenir, retablir
 } from './etat.js';
 import {
-  basculerSoir, cadrer, capturer, changerVue, ecouterPiece, entrer, manette, pieceVisitee, piecesVisitables, reconstruire
+  basculerMurs, basculerSoir, cadrer, capturer, changerVue, ecouterFoyer, ecouterMurs, ecouterOuverture, ecouterPiece, ecouterTaille, entrer, manette, pieceVisitee, piecesVisitables, reconstruire
 } from './vue.js';
 import { ajouterVersion, listerVersions, supprimerVersion } from './stockage.js';
 import { valider } from './schema.js';
 import { DEMO } from './demo.js';
-import { $, actionsPas, choix, continu, dire, el, fmt1, pas, segments, titre } from './champs.js';
-import { panneauFinitions } from './panneau-finitions.js';
+import { $, actionsPas, choix, continu, dire, el, fmt1, ouvrirSection, pas, segments, titre } from './champs.js';
+import { panneauFinitions, reglagesOuverture } from './panneau-finitions.js';
 import { initMeubles, panneauCatalogue, panneauMeuble } from './panneau-meubles.js';
+import { agencementOuvert, boutonAgencement, panneauAgencement } from './panneau-agencement.js';
 import { panneauListe } from './panneau-liste.js';
 import { telecharger, nomFichier } from './fichiers.js';
 
@@ -119,6 +120,7 @@ function panneauOuverture(piece, o) {
   return [
     titre(OUVERTURES[o.type].nom, t.voisin ? `Entre ${hote.nom} et ${t.voisin.nom}` : `${hote.nom}, vers l\u2019extérieur`,
       { nom: `Retour à ${piece.nom}`, fn: () => choisir(piece.id) }),
+    ...reglagesOuverture(o),
     choix('Type', Object.entries(OUVERTURES).map(([k, v]) => [k, v.nom]), o.type, (v) => changer((q) => {
       const b = OUVERTURES[v];
       Object.assign(q, { type: v, largeur: b.largeur, hauteur: b.hauteur, allege: b.allege });
@@ -173,7 +175,8 @@ function dessinerPanneau() {
   let contenu;
   if (m) contenu = panneauMeuble(m);
   else if (etat.onglet === 'finitions') contenu = [choixPiece(), ...panneauFinitions(pieceCourante())];
-  else if (etat.onglet === 'meubles') contenu = [choixPiece(), ...panneauCatalogue(pieceCourante())];
+  else if (etat.onglet === 'meubles' && agencementOuvert(pieceCourante())) contenu = panneauAgencement(pieceCourante());
+  else if (etat.onglet === 'meubles') contenu = [choixPiece(), boutonAgencement(pieceCourante()), ...panneauCatalogue(pieceCourante())];
   else if (etat.onglet === 'liste') contenu = panneauListe();
   else if (piece && o) contenu = panneauOuverture(piece, o);
   else contenu = piece ? panneauPiece(piece) : panneauNiveau();
@@ -213,6 +216,7 @@ function dessinerBarre() {
   $('manette').hidden = !visite;
   $('recadrer').hidden = visite;
   $('soir').hidden = !visite;
+  $('voir-mur').hidden = etat.vue === 'dessus';
   $('soir').setAttribute('aria-pressed', String(etat.soir));
   if (visite) dessinerPiecesVisite();
 }
@@ -255,13 +259,56 @@ function panneauVisible(oui) {
 }
 
 /* ---------- fichiers ---------- */
+/** Vrai si le fichier est un plan vide de la maison déjà ouverte et aménagée. */
+function memeMaison(nouveau) {
+  const a = etat.projet.niveaux;
+  const b = nouveau.niveaux;
+  const amenage = (n) => n.meubles.length || n.pieces.some((q) => q.finitions) || n.ouvertures.some((o) => o.fini) || n.objets.some((o) => o.fini);
+  if (a.length !== b.length || a.some((n, i) => n.id !== b[i].id) || !a.some(amenage) || b.some(amenage)) return false;
+  // une pièce peut avoir été ajoutée au plan, mais aucune pièce aménagée ne doit manquer
+  const ids = b.map((n) => new Set(n.pieces.map((q) => q.id)));
+  const communes = a.reduce((t, n, i) => t + n.pieces.filter((q) => ids[i].has(q.id)).length, 0);
+  const total = a.reduce((t, n) => t + n.pieces.length, 0);
+  return communes >= total * 0.8 && a.every((n, i) => n.meubles.every((m) => ids[i].has(m.piece)));
+}
+function reporterChoix(nouveau) {
+  const p = JSON.parse(JSON.stringify(nouveau));
+  p.nom = etat.projet.nom;
+  p.niveaux.forEach((n, i) => {
+    const avant = etat.projet.niveaux[i];
+    n.meubles = avant.meubles;
+    for (const q of n.pieces) {
+      const x = avant.pieces.find((y) => y.id === q.id);
+      if (x && x.finitions) q.finitions = x.finitions;
+    }
+    for (const o of n.ouvertures) {
+      const x = avant.ouvertures.find((y) => y.id === o.id);
+      if (x && x.fini) o.fini = x.fini;
+    }
+    for (const o of n.objets) {
+      const x = avant.objets.find((y) => y.id === o.id);
+      if (x && x.fini) o.fini = x.fini;
+    }
+  });
+  return p;
+}
+
 async function importer(fichier) {
   try {
     if (fichier.size > 5e6) throw new Error('Ce fichier est trop lourd pour être un projet.');
     let donnees;
     try { donnees = JSON.parse(await fichier.text()); } catch { throw new Error('Ce fichier n\u2019est pas un JSON lisible.'); }
-    ouvrirProjet(valider(donnees));
+    const nouveau = valider(donnees);
     $('fenetre-projet').close();
+    if (memeMaison(nouveau)) {
+      // simple mise à jour du plan : on garde les choix déjà faits
+      const fusion = valider(reporterChoix(nouveau));
+      modifier((p) => { Object.assign(p, fusion); });
+      prevenir('niveau');
+      dire('Plan mis à jour. Tes meubles et tes finitions sont conservés.', 5000);
+      return;
+    }
+    ouvrirProjet(nouveau);
     dire(`« ${etat.projet.nom} » est ouvert.`);
   } catch (e) {
     $('fenetre-projet').close();
@@ -310,6 +357,28 @@ export function initUI() {
   $('retablir').addEventListener('click', retablir);
   $('recadrer').addEventListener('click', cadrer);
   $('soir').addEventListener('click', () => { basculerSoir(); $('soir').setAttribute('aria-pressed', String(etat.soir)); });
+  $('voir-mur').addEventListener('click', basculerMurs);
+  ecouterMurs((quoi) => {
+    $('voir-mur').setAttribute('aria-pressed', String(quoi !== 'fin'));
+    if (quoi === 'choix') dire('Touche le mur à rendre transparent.', 6000);
+    if (quoi === 'rate') dire('Touche plutôt un mur.');
+    if (quoi === 'mur') dire('Il revient tout seul 10 secondes après ton dernier geste. Tu peux en toucher un autre.', 5000);
+  });
+  ecouterFoyer((piece) => {
+    ouvrirSection('Cheminée');
+    etat.onglet = 'finitions';
+    panneauVisible(true);
+    choisir(piece);
+    $('panneau').scrollTop = 0;
+  });
+  ecouterOuverture((id) => {
+    const o = niveauActif().ouvertures.find((x) => x.id === id);
+    if (!o) return;
+    etat.onglet = 'plan';
+    panneauVisible(true);
+    choisir(o.piece, id);
+  });
+  ecouterTaille((texte) => dire(texte, 1800));
   for (const b of document.querySelectorAll('[data-onglet]')) b.addEventListener('click', () => allerOnglet(b.dataset.onglet));
   initMeubles({ pieceCourante, montrer: () => panneauVisible(true) });
   $('basculer-panneau').addEventListener('click', () => panneauVisible($('panneau').hidden));

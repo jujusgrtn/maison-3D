@@ -1,6 +1,6 @@
 /* Champs réutilisés par les panneaux : pas à pas, choix, nuanciers. */
 import { finGroupe, prevenir } from './etat.js';
-import { MATIERES, NEUTRES, PALETTE_BOIS, REVETEMENTS, USAGES, apercuRevetement, bicolore } from './matieres.js';
+import { MATIERES, NEUTRES, PALETTE_BOIS, REVETEMENTS, USAGES, apercuRevetement, bicolore, tailleCarreau } from './matieres.js';
 import { revetementNeuf } from './finitions.js';
 
 export const $ = (id) => document.getElementById(id);
@@ -129,7 +129,7 @@ export function couleurs(libelle, palette, actuelle, surChange) {
   libre.classList.toggle('active', !palette.some(([c]) => c === actuelle));
   libre.addEventListener('input', () => pendant(() => surChange(libre.value, true)));
   libre.addEventListener('change', () => { finGroupe(); prevenir('panneau'); });
-  const etiquette = el('label', { class: 'pastille libre' }, libre);
+  const etiquette = el('label', { class: 'libre' }, el('i', { 'aria-hidden': 'true' }), 'Autre', libre);
   boite.append(etiquette);
   return boite;
 }
@@ -154,17 +154,32 @@ export function choixRevetement(quoi, f, surChange) {
   const motifs = el('div', { class: 'motifs', role: 'group', 'aria-label': 'Motif' }, ...Object.entries(types[f.t].motifs).map(([k, nom]) => {
     const c = apercuRevetement(quoi, { ...f, motif: k, c2: f.c2 || types[f.t].c2 });
     c.setAttribute('aria-hidden', 'true');
-    return el('button', { type: 'button', 'aria-pressed': String(k === f.motif), 'data-cle': `motif-${quoi}-${k}`, onclick: () => surChange({ ...f, motif: k, c2: f.c2 || types[f.t].c2 }) }, c, el('span', {}, nom));
+    return el('button', { type: 'button', 'aria-pressed': String(k === f.motif), 'data-cle': `motif-${quoi}-${k}`, onclick: () => surChange({ ...f, motif: k, k: undefined, c2: f.c2 || types[f.t].c2 }) }, c, el('span', {}, nom));
   }));
+  const carreau = tailleCarreau(quoi, f);
   return [
     choix(quoi === 'mur' ? 'Revêtement du mur' : 'Revêtement du sol', Object.entries(types).map(([k, v]) => [k, v.nom]), f.t, (t) => surChange(revetementNeuf(quoi, t, f))),
     motifs,
+    carreau ? reglageCarreau(quoi, f, carreau, surChange) : null,
     couleurs(quoi === 'mur' ? 'Couleur du mur' : 'Couleur du sol', palette, f.c, (c, enCours) => surChange({ ...f, c }, enCours ? `rev-${quoi}` : null)),
     bicolore(f.t, f.motif) ? el('div', { class: 'champ' }, el('span', { class: 'libelle' }, 'Deuxième couleur'), couleurs('Deuxième couleur', NEUTRES, f.c2 || types[f.t].c2, (c2, enCours) => surChange({ ...f, c2 }, enCours ? `rev2-${quoi}` : null))) : null
   ];
 }
 
+/** Taille des carreaux : formats courants ou valeur libre. */
+function reglageCarreau(quoi, f, [l, h], surChange) {
+  const cm = Math.round(l * 1000) / 10;
+  const ratio = h / l;
+  const nom = quoi === 'mur' ? 'Carreaux du mur' : 'Carreaux du sol';
+  const formats = quoi === 'mur' ? [10, 15, 20, 30, 40, 60] : [20, 30, 40, 50, 60, 80];
+  return el('div', { class: 'champ' },
+    el('span', { class: 'libelle' }, `Taille des carreaux : ${fmt1.format(cm)} × ${fmt1.format(cm * ratio)} cm`),
+    segments(nom, formats.map((v) => [v, String(v)]), cm, (v) => surChange({ ...f, k: v / 100 })),
+    pas({ libelle: 'Largeur', cle: `carreau-${quoi}`, unite: 'cm', valeur: cm, min: 2, max: 150, increment: 5, surChange: (v) => surChange({ ...f, k: v / 100 }, `carreau-${quoi}`) }));
+}
+
 const ouverts = new Set(['Ambiances', 'Murs']);
+export function ouvrirSection(nom) { ouverts.add(nom); }
 /** Section repliable qui se souvient de son état. */
 export function section(nom, ...contenu) {
   const d = el('details', { class: 'section', open: ouverts.has(nom) }, el('summary', {}, nom), el('div', {}, ...contenu.flat().filter(Boolean)));

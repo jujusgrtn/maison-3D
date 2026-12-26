@@ -201,7 +201,9 @@ export function volee(projet, esc) {
   const s = esc.sens === 'S' || esc.sens === 'E' ? 1 : -1;
   const [d, f] = surY ? ['y0', 'y1'] : ['x0', 'x1'];
   const [g, h] = surY ? ['x0', 'x1'] : ['y0', 'y1'];
-  const debut = s > 0 ? rHaut[d] : rHaut[f];
+  // l'escalier peut commencer un peu avant la cage, dans le couloir
+  const avance = esc.avance || 0;
+  const debut = (s > 0 ? rHaut[d] : rHaut[f]) - s * avance;
   const debutBas = s > 0 ? rBas[d] : rBas[f];
   const bout = s > 0 ? Math.min(rHaut[f], rBas[f]) : Math.max(rHaut[d], rBas[d]);
   const v0 = Math.max(rBas[g], rHaut[g]);
@@ -213,17 +215,75 @@ export function volee(projet, esc) {
   let fin = longueurMax;
   if (esc.fin) fin = Math.min(longueurMax, (projet.axes[surY ? 'y' : 'x'][esc.fin] - s * DEMI - debut) * s);
   const tournantes = esc.virage ? 3 : 0;
-  const droit = fin - (esc.virage ? large : 0);
+  const tour = esc.virage ? Math.min(large, 0.75) : 0;
+  const droit = fin - tour;
   let n = Math.max(4, Math.round(total / 0.18));
   while (total / (n - 1) <= 0.22 && droit / (n - 1 - tournantes) < 0.22) n -= 1;
   const marches = n - 1 - tournantes;
   const giron = Math.min(droit / marches, 0.26);
-  const longueur = esc.fin ? fin : giron * marches + (esc.virage ? large : 0);
+  const longueur = esc.fin ? fin : giron * marches + tour;
   return {
-    iBas, surY, s, debut, v0, v1, large, total, n, marches,
+    iBas, surY, s, avance, debut, v0, v1, large, total, n, marches,
     giron: esc.fin ? droit / marches : giron,
     longueur, longueurMax,
+    // la cage peut se prolonger derrière la volée, à un seul niveau ou aux deux
+    resteBas: ((s > 0 ? rBas[f] : rBas[d]) - debut) * s - longueur,
+    resteHaut: ((s > 0 ? rHaut[f] : rHaut[d]) - debut) * s - longueur,
     retraitBas: Math.max(0, (debutBas - debut) * s),
     hauteurBas: nBas.hauteur
+  };
+}
+
+/** Ouvertures dans le plancher d'un niveau, au-dessus des escaliers. */
+export function tremies(projet, index) {
+  const res = [];
+  for (const esc of projet.escaliers) {
+    const v = volee(projet, esc);
+    if (!v || v.iBas + 1 !== index) continue;
+    const u = [v.debut, v.debut + v.s * v.longueur].sort((a, b) => a - b);
+    res.push(v.surY ? { x0: v.v0, x1: v.v1, y0: u[0], y1: u[1] } : { x0: u[0], x1: u[1], y0: v.v0, y1: v.v1 });
+  }
+  return res;
+}
+
+/** Découpe un rectangle autour de trous rectangulaires. */
+export function percer(r, trous) {
+  let morceaux = [r];
+  for (const t of trous) {
+    morceaux = morceaux.flatMap((m) => {
+      const x0 = Math.max(m.x0, t.x0);
+      const x1 = Math.min(m.x1, t.x1);
+      const y0 = Math.max(m.y0, t.y0);
+      const y1 = Math.min(m.y1, t.y1);
+      if (x1 - x0 < 0.001 || y1 - y0 < 0.001) return [m];
+      return [
+        { ...m, y1: y0 }, { ...m, y0: y1 },
+        { x0: m.x0, x1: x0, y0, y1 }, { x0: x1, x1: m.x1, y0, y1 }
+      ].filter((q) => q.x1 - q.x0 > 0.001 && q.y1 - q.y0 > 0.001);
+    });
+  }
+  return morceaux;
+}
+
+export const FORMES_CHEMINEE = { origine: 'D\u2019origine', droite: 'Coffre droit', sans: 'Sans hotte' };
+/** Cotes utiles de la cheminée : hotte, poutre et tablette, le long du mur et vers la pièce. */
+export function foyer(projet, niveau, o) {
+  const piece = niveau.pieces.find((p) => p.id === o.piece);
+  if (!piece) return null;
+  const l = ligne(projet, piece, o.cote);
+  const s = o.cote === 'N' || o.cote === 'O' ? 1 : -1;
+  const long = Math.min(1.9, l.a1 - l.a0 - 2 * DEMI);
+  const [min, max] = [l.a0 + DEMI + long / 2, l.a1 - DEMI - long / 2];
+  const centre = Math.min(Math.max(l.a0 + DEMI + o.pos, min), max);
+  const sens = o.inverse ? -1 : 1;
+  const k = long / 1.9;
+  const A = (v) => centre + sens * (v - 0.95) * k;
+  const bande = (v0, v1) => [Math.min(A(v0), A(v1)), Math.max(A(v0), A(v1))];
+  const forme = (o.fini && o.fini.forme) || 'origine';
+  return {
+    horiz: horizontal(o.cote), cote: o.cote, s, d: l.c + s * DEMI, A, sens, forme, H: niveau.hauteur,
+    hotte: forme === 'sans' ? null : { bas: bande(0.58, 1.84), haut: forme === 'droite' ? bande(0.58, 1.84) : bande(0.74, 1.68), p0: forme === 'droite' ? 0.36 : 0.62, p1: forme === 'droite' ? 0.36 : 0.44 },
+    poutre: { a: bande(0.5, 1.9), y: 1.16, p: 0.74 },
+    tablette: { a: bande(0, 0.55), y: 0.37, p: 0.82 }
   };
 }

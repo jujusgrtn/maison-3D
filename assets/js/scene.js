@@ -3,11 +3,11 @@
    les murs les plus proches s'effacent d'eux-mêmes et laissent voir les pièces. */
 import * as THREE from '../vendor/three/three.min.js';
 import {
-  COTES, DALLE, DEMI, FACADE, brut, elevation, horizontal, ligne, murs, net, resoudre, volee
+  COTES, DALLE, DEMI, FACADE, brut, elevation, horizontal, ligne, foyer, murs, net, percer, resoudre, tremies, volee
 } from './plan.js';
 import { fusionner, geoBoite } from './atelier.js';
 import { matiere, revetement } from './matieres.js';
-import { finiOuverture, finitions } from './finitions.js';
+import { finiOuverture, finitions, finiCheminee } from './finitions.js';
 
 /* ---------- matières ---------- */
 function textureSol() {
@@ -40,8 +40,6 @@ const M = {
   metal: mat('#9aa09e'),
   bois: mat('#8a5836'),
   boisclair: mat('#a26a42'),
-  pierre: mat('#d3bd94'),
-  briquette: mat('#8d5a44'),
   noir: mat('#1d1f1f'),
   vitre: new THREE.MeshBasicMaterial({ color: '#cfe4ea', transparent: true, opacity: 0.28, depthWrite: false }),
   encre: new THREE.MeshBasicMaterial({ color: '#16302d' }),
@@ -151,7 +149,7 @@ function faceMur(f, horiz, a0, a1, e, H, d, s, trous) {
 }
 
 /** Tableau de l'ouverture : l'épaisseur du mur, visible dans le passage. */
-function tableau(f, fSol, t, e, d0, d1) {
+function tableau(f, fSol, t, e, d0, d1, trous = []) {
   const h = t.horiz;
   const P = (a, v, d) => surMur(h, a, e + v, d);
   const axeA = h ? [1, 0, 0] : [0, 0, 1];
@@ -172,7 +170,8 @@ function tableau(f, fSol, t, e, d0, d1) {
   }
   const cible = t.allege > 0 ? f : fSol;
   const [q0, q1] = [P(t.a0, t.allege, d0), P(t.a1, t.allege, d1)];
-  sol(cible, { x0: Math.min(q0[0], q1[0]), x1: Math.max(q0[0], q1[0]), y0: Math.min(q0[2], q1[2]), y1: Math.max(q0[2], q1[2]) }, e + t.allege + 0.001);
+  const seuil = { x0: Math.min(q0[0], q1[0]), x1: Math.max(q0[0], q1[0]), y0: Math.min(q0[2], q1[2]), y1: Math.max(q0[2], q1[2]) };
+  for (const r of percer(seuil, trous)) sol(cible, r, e + t.allege + 0.001);
 }
 
 /** Ombre douce au pied des murs. */
@@ -401,45 +400,48 @@ function habillage(projet, piece, r, e, H, trousDe, f) {
 
 /* ---------- cheminée ---------- */
 function cheminee(projet, niveau, o, e) {
-  const piece = niveau.pieces.find((p) => p.id === o.piece);
-  const h = horizontal(o.cote);
-  const l = ligne(projet, piece, o.cote);
-  const s = o.cote === 'N' || o.cote === 'O' ? 1 : -1;
-  const d = l.c + s * DEMI;
-  const long = Math.min(1.9, l.a1 - l.a0 - 2 * DEMI);
-  const min = l.a0 + DEMI + long / 2;
-  const max = l.a1 - DEMI - long / 2;
-  const centre = Math.min(Math.max(l.a0 + DEMI + o.pos, min), max);
-  const sens = o.inverse ? -1 : 1;
-  const A = (v) => centre + sens * (v - 0.95) * (long / 1.9);
+  const q = foyer(projet, niveau, o);
+  const { horiz: h, s, d, A, H } = q;
+  const m = Object.fromEntries(Object.entries(finiCheminee(o).mat).map(([k, v]) => [k, matiere(v)]));
   const g = new THREE.Group();
-  const b = (m, a0, a1, h0, h1, p0, p1) => boiteMur(g, m, h, A(a0), A(a1), e + h0, e + h1, d + s * p0, d + s * p1);
-  b(M.pierre, 0, 1.9, 0, 0.3, 0, 0.78);         // socle
-  b(M.pierre, 0, 0.55, 0.3, 0.37, 0, 0.82);     // tablette basse
-  b(M.pierre, 0.55, 0.67, 0.3, 1.02, 0, 0.62);  // jambage
-  b(M.briquette, 0.67, 1.33, 0.3, 0.36, 0, 0.74);
-  b(M.noir, 0.67, 1.33, 0.36, 0.92, 0, 0.54);   // insert
-  b(M.metal, 0.72, 1.28, 0.42, 0.44, 0.54, 0.56);
-  b(M.metal, 0.72, 1.28, 0.86, 0.88, 0.54, 0.56);
-  b(M.briquette, 0.67, 1.33, 0.92, 1.02, 0, 0.58);
-  b(M.pierre, 1.33, 1.45, 0.3, 1.02, 0, 0.62);
-  b(M.pierre, 1.45, 1.85, 0.3, 1.02, 0, 0.1);   // niche
-  b(M.pierre, 1.77, 1.88, 0.3, 1.02, 0.1, 0.62);
-  b(M.bois, 0.5, 1.9, 1.02, 1.16, 0, 0.74);     // poutre
-  const H = niveau.hauteur;
-  const f = new Faces();
-  const P = (a, v, p) => surMur(h, A(a), e + v, d + s * p);
-  const bas = [0.58, 1.84, 0.62];
-  const hautT = [0.74, 1.68, 0.44];
-  const y = 1.16;
-  const nf = normale(h, s);
-  const na = h ? [1, 0, 0] : [0, 0, 1];
-  f.quad(P(bas[0], y, bas[2]), P(bas[1], y, bas[2]), P(hautT[1], H, hautT[2]), P(hautT[0], H, hautT[2]), nf);
-  f.quad(P(bas[0], y, 0), P(bas[0], y, bas[2]), P(hautT[0], H, hautT[2]), P(hautT[0], H, 0), na.map((v) => -v * sens));
-  f.quad(P(bas[1], y, 0), P(bas[1], y, bas[2]), P(hautT[1], H, hautT[2]), P(hautT[1], H, 0), na.map((v) => v * sens));
-  f.quad(P(hautT[0], H - 0.002, 0), P(hautT[1], H - 0.002, 0), P(hautT[1], H - 0.002, hautT[2]), P(hautT[0], H - 0.002, hautT[2]), [0, 1, 0]);
-  g.add(f.mesh(M.mur));
-  return g;
+  const b = (mt, a0, a1, h0, h1, p0, p1) => boiteMur(g, mt, h, A(a0), A(a1), e + h0, e + h1, d + s * p0, d + s * p1);
+  b(m.corps, 0, 1.9, 0, 0.3, 0, 0.78);         // socle
+  b(m.corps, 0, 0.55, 0.3, 0.37, 0, 0.82);     // tablette basse
+  b(m.corps, 0.55, 0.67, 0.3, 1.02, 0, 0.62);  // jambage
+  b(m.linteau, 0.67, 1.33, 0.3, 0.36, 0, 0.74);
+  b(m.insert, 0.67, 1.33, 0.36, 0.92, 0, 0.54);
+  b(m.metal, 0.72, 1.28, 0.42, 0.44, 0.54, 0.56);
+  b(m.metal, 0.72, 1.28, 0.86, 0.88, 0.54, 0.56);
+  b(m.linteau, 0.67, 1.33, 0.92, 1.02, 0, 0.58);
+  b(m.corps, 1.33, 1.45, 0.3, 1.02, 0, 0.62);
+  b(m.corps, 1.45, 1.85, 0.3, 1.02, 0, 0.1);   // niche
+  b(m.corps, 1.77, 1.88, 0.3, 1.02, 0.1, 0.62);
+  b(m.poutre, 0.5, 1.9, 1.02, 1.16, 0, 0.74);
+  if (q.hotte) {
+    const f = new Faces();
+    const P = (a, v, p) => surMur(h, a, e + v, d + s * p);
+    const { bas: [a0, a1], haut: [c0, c1], p0, p1 } = q.hotte;
+    const y = 1.16;
+    const na = h ? [1, 0, 0] : [0, 0, 1];
+    f.quad(P(a0, y, p0), P(a1, y, p0), P(c1, H, p1), P(c0, H, p1), normale(h, s));
+    f.quad(P(a0, y, 0), P(a0, y, p0), P(c0, H, p1), P(c0, H, 0), na.map((v) => -v));
+    f.quad(P(a1, y, 0), P(a1, y, p0), P(c1, H, p1), P(c1, H, 0), na);
+    f.quad(P(c0, H - 0.002, 0), P(c1, H - 0.002, 0), P(c1, H - 0.002, p1), P(c0, H - 0.002, p1), [0, 1, 0]);
+    g.add(f.mesh(m.hotte));
+  }
+  const tout = fusionner(g);
+  for (const x of tout.children) {
+    // motifs continus d'un bloc à l'autre, toujours posés à l'horizontale
+    const [N, V, U] = [x.geometry.attributes.normal, x.geometry.attributes.position, x.geometry.attributes.uv];
+    for (let i = 0; i < V.count; i += 1) {
+      const [nx, ny, nz] = [Math.abs(N.getX(i)), Math.abs(N.getY(i)), Math.abs(N.getZ(i))];
+      if (ny > nx && ny > nz) U.setXY(i, h ? V.getX(i) : V.getZ(i), h ? V.getZ(i) : V.getX(i));
+      else U.setXY(i, nz > nx ? V.getX(i) : V.getZ(i), V.getY(i) - e);
+    }
+    x.userData.piece = o.piece;
+    x.userData.cheminee = o.id;
+  }
+  return tout;
 }
 
 /* ---------- escalier ---------- */
@@ -455,7 +457,7 @@ function escalier(projet, esc) {
   const XZ = (u, w) => (v.surY ? [w, U(u)] : [U(u), w]);
   const marche = (u0, u1, k) => {
     const haut = e + v.total - k * pas;
-    const bas = u0 < v.retraitBas - 0.01 ? Math.min(e + v.hauteurBas + 0.02, haut - 0.04) : e;
+    const bas = u0 < v.retraitBas - 0.01 ? Math.min(e + v.hauteurBas + 0.02, haut - (v.total - k * pas - 0.04 > v.hauteurBas - 0.01 ? 0.03 : 0.04)) : e;
     const [x0, z0] = XZ(u0, v.v0 + 0.01);
     const [x1, z1] = XZ(u1, v.v1 - 0.01);
     const cible = bas > e ? amorce : g;
@@ -464,6 +466,39 @@ function escalier(projet, esc) {
   };
   for (let k = 1; k <= v.marches; k += 1) marche((k - 1) * v.giron, k * v.giron, k);
   const uDroit = v.marches * v.giron;
+  // là où les premières marches passent sous le plafond du dessous, un coffrage les habille
+  const basses = Array.from({ length: v.marches }, (_, k) => k + 1).filter((k) => (k - 1) * v.giron < v.retraitBas - 0.01 && v.total - k * pas - 0.04 < v.hauteurBas - 0.01);
+  if (basses.length) {
+    const c = new Faces();
+    const y1 = e + v.hauteurBas;
+    const y0 = e + v.total - basses[basses.length - 1] * pas - 0.06;
+    const u0 = (basses[0] - 1) * v.giron - 0.02;
+    const u1 = v.retraitBas;
+    const Q = (u, w, y) => { const [x, z] = XZ(u, w); return [x, y, z]; };
+    const [a, b] = [v.v0 - 0.02, v.v1 + 0.02];
+    const nu0 = v.surY ? [0, 0, -v.s] : [-v.s, 0, 0];
+    const nw0 = v.surY ? [1, 0, 0] : [0, 0, 1];
+    c.quad(Q(u0, a, y0), Q(u0, b, y0), Q(u1, b, y0), Q(u1, a, y0), [0, -1, 0]);
+    c.quad(Q(u0, a, y0), Q(u0, b, y0), Q(u0, b, y1), Q(u0, a, y1), nu0);
+    c.quad(Q(u0, a, y0), Q(u1, a, y0), Q(u1, a, y1), Q(u0, a, y1), nw0.map((k) => -k));
+    c.quad(Q(u0, b, y0), Q(u1, b, y0), Q(u1, b, y1), Q(u0, b, y1), nw0);
+    amorce.add(c.mesh(M.mur));
+  }
+  // garde-corps de part et d'autre de la partie qui avance dans le couloir
+  if (v.avance > 0.2) {
+    const h0 = e + v.total;
+    for (const w of [v.v0 - 0.035, v.v1 + 0.035]) {
+      const poteau = (u, l, y) => { const [x, z] = XZ(u, w); boite(amorce, M.bois, x - l / 2, x + l / 2, h0, h0 + y, z - l / 2, z + l / 2); };
+      poteau(0.04, 0.08, 1);
+      const n = Math.max(2, Math.round(v.avance / 0.12));
+      for (let k = 1; k < n; k += 1) poteau(0.04 + (k * (v.avance - 0.06)) / n, 0.032, 0.9);
+      for (const [y0, y1] of [[0.06, 0.1], [0.88, 0.94]]) {
+        const [x0, z0] = XZ(0.04, w - 0.025);
+        const [x1, z1] = XZ(v.avance - 0.01, w + 0.025);
+        boite(amorce, M.bois, x0, x1, h0 + y0, h0 + y1, z0, z1);
+      }
+    }
+  }
   if (esc.virage) {
     // quartier tournant : trois marches rayonnantes autour du pivot
     const versDebut = esc.virage === 'O' || esc.virage === 'N';
@@ -515,15 +550,20 @@ function escalier(projet, esc) {
   bande(XZ(0, v.v0), XZ(bout, v.v0), nw);
   bande(XZ(0, v.v1), XZ(bout, v.v1), nw.map((k) => -k));
   // cloison au bout de la volée quand la cage continue derrière
-  let masse = null;
-  if (esc.fin && v.longueurMax - fin > 0.1) {
-    const H = v.total + projet.niveaux[v.iBas + 1].hauteur;
-    const [a, b] = [XZ(fin, v.v0), XZ(fin, v.v1)];
-    f.quad([a[0], e, a[1]], [b[0], e, b[1]], [b[0], e + H, b[1]], [a[0], e + H, a[1]], nu.map((k) => -k));
-    const [c, d] = [XZ(fin + 0.02, v.v0), XZ(fin + 0.02, v.v1)];
-    f.quad([c[0], e, c[1]], [d[0], e, d[1]], [d[0], e + H, d[1]], [c[0], e + H, c[1]], nu);
-    const [p, q] = [XZ(fin, v.v0), XZ(v.longueurMax, v.v1)];
-    masse = { x0: Math.min(p[0], q[0]), x1: Math.max(p[0], q[0]), y0: Math.min(p[1], q[1]), y1: Math.max(p[1], q[1]) };
+  const masses = [null, null];
+  if (esc.fin) {
+    const etages = [[v.resteBas, e, e + v.hauteurBas], [v.resteHaut, e + v.total, e + v.total + projet.niveaux[v.iBas + 1].hauteur]];
+    etages.forEach(([reste, bas, haut], n) => {
+      if (reste <= 0.1) return;
+      // à l'étage, la cloison descend jusqu'au plafond du dessous
+      const pied = n ? bas - DALLE : bas;
+      for (const [u, sens] of [[fin, -1], [fin + 0.02, 1]]) {
+        const [a, b] = [XZ(u, v.v0), XZ(u, v.v1)];
+        f.quad([a[0], pied, a[1]], [b[0], pied, b[1]], [b[0], haut, b[1]], [a[0], haut, a[1]], nu.map((k) => k * sens));
+      }
+      const [p, q] = [XZ(fin, v.v0), XZ(fin + reste, v.v1)];
+      masses[n] = { x0: Math.min(p[0], q[0]), x1: Math.max(p[0], q[0]), y0: Math.min(p[1], q[1]), y1: Math.max(p[1], q[1]) };
+    });
   }
   g.add(f.mesh(M.mur));
   // symbole du plan : nez de marches et flèche de montée
@@ -534,7 +574,7 @@ function escalier(projet, esc) {
   const ref = XZ(tete, mid);
   ruban(plan, [XZ(Math.max(uDroit, 0.6), mid), ref], 0.03, 0.002);
   ruban(plan, [XZ(tete + 0.18, mid - 0.12), ref, XZ(tete + 0.18, mid + 0.12)], 0.03, 0.002);
-  return { g, amorce, plan, masse, iBas: v.iBas };
+  return { g, amorce, plan, masses, iBas: v.iBas };
 }
 
 /* ---------- symboles du plan ---------- */
@@ -610,6 +650,7 @@ export function construire(projet, selection) {
   const racine = new THREE.Group();
   const niveaux = [];
   const sols = [];
+  const pans = [];
   const cagesHaut = new Set(projet.escaliers.map((x) => x.haut));
   const cagesBas = new Set(projet.escaliers.map((x) => x.bas));
 
@@ -621,11 +662,12 @@ export function construire(projet, selection) {
       plan: new THREE.Group(), objets: new THREE.Group(), facades: []
     };
     const trous = niveau.ouvertures.map((o) => resoudre(projet, niveau, o)).filter(Boolean);
+    const perces = tremies(projet, i);
+    const percesDessus = tremies(projet, i + 1);
 
     for (const piece of niveau.pieces) {
       const r = net(projet, piece);
       const fin = finitions(piece);
-      const parMatiere = new Map();
       const trousDe = (cote) => {
         const { c } = ligne(projet, piece, cote);
         return trous.filter((t) => t.horiz === horizontal(cote) && Math.abs(t.c - c) < 0.02 && (t.piece === piece || t.voisin === piece));
@@ -636,24 +678,28 @@ export function construire(projet, selection) {
         const s = cote === 'N' || cote === 'O' ? 1 : -1;
         const [a0, a1] = h ? [r.x0, r.x1] : [r.y0, r.y1];
         const mt = revetement('mur', fin.murs[cote] || fin.mur);
-        if (!parMatiere.has(mt)) parMatiere.set(mt, new Faces());
-        faceMur(parMatiere.get(mt), h, a0, a1, e, H, c + s * DEMI, s, trousDe(cote));
-      }
-      for (const [mt, f] of parMatiere) {
+        // un objet par mur : chacun peut devenir transparent
+        const f = new Faces();
+        faceMur(f, h, a0, a1, e, H, c + s * DEMI, s, trousDe(cote));
+        if (!f.p.length) continue;
         const m = f.mesh(mt);
         m.userData.piece = piece.id;
+        m.userData.pan = `${i}/${piece.id}/${cote}`;
+        pans.push(m);
         g.tout.add(m);
       }
       if (piece.type !== 'escalier' && piece.type !== 'placard') g.tout.add(habillage(projet, piece, r, e, H, trousDe, fin));
       if (!cagesHaut.has(piece.id)) {
         const fs = new Faces();
-        sol(fs, r, e, 1, Boolean(fin.sol && fin.sol.r));
+        const morceaux = percer(r, perces);
+        for (const q of morceaux) sol(fs, q, e, 1, Boolean(fin.sol && fin.sol.r));
         const ms = fs.mesh(fin.sol ? revetement('sol', fin.sol) : M.sol);
         ms.userData.piece = piece.id;
         ms.userData.sol = true;
         ms.userData.niveau = i;
         sols.push(ms);
-        g.tout.add(ms, ombrePiece(r, e + 0.003));
+        g.tout.add(ms);
+        if (morceaux.length === 1) g.tout.add(ombrePiece(r, e + 0.003));
       }
       if (!cagesBas.has(piece.id)) {
         const fp = new Faces();
@@ -700,7 +746,7 @@ export function construire(projet, selection) {
     g.coiffe.add(interieur.mesh(M.tranche));
     const toit = new Faces();
     for (const piece of niveau.pieces) {
-      if (!cagesBas.has(piece.id)) sol(toit, brut(projet, piece), e + H + DALLE - 0.012);
+      if (!cagesBas.has(piece.id)) for (const q of percer(brut(projet, piece), percesDessus)) sol(toit, q, e + H + DALLE - 0.012);
     }
     g.enveloppe.add(toit.mesh(M.toit));
 
@@ -712,14 +758,15 @@ export function construire(projet, selection) {
       const fin = finitions(t.piece);
       const mur = fin.murs[t.ouverture.cote] || fin.mur;
       tableau(lot(mur.t === 'peinture' ? revetement('mur', mur) : M.mur), lot(fin.sol ? revetement('sol', fin.sol) : M.sol), t, e,
-        t.c - (dehors < 0 ? FACADE : DEMI), t.c + (dehors > 0 ? FACADE : DEMI));
+        t.c - (dehors < 0 ? FACADE : DEMI), t.c + (dehors > 0 ? FACADE : DEMI), perces);
       const m = fusionner(menuiserie(t, e));
+      for (const x of m.children) { x.userData.ouverture = t.ouverture.id; x.userData.niveau = i; }
       g.objets.add(m);
       if (dehors) g.facades.push({ objets: [m], horiz: t.horiz, c: t.c, dehors });
       symbole(g.plan, t, e + H + 0.02, selection.niveau === i && selection.ouverture === t.ouverture.id);
     }
     for (const [m, f] of lots) if (f.p.length) g.tout.add(f.mesh(m));
-    for (const o of niveau.objets) g.tout.add(fusionner(cheminee(projet, niveau, o, e)));
+    for (const o of niveau.objets) g.tout.add(cheminee(projet, niveau, o, e));
 
     racine.add(g.tout, g.coiffe, g.enveloppe, g.plan, g.objets);
     niveaux.push(g);
@@ -735,14 +782,15 @@ export function construire(projet, selection) {
       const p = i === r.iBas ? r.plan : r.plan.clone();
       p.position.y = y + 0.02;
       niveaux[i].plan.add(p);
-      if (r.masse) {
+      const masse = r.masses[i - r.iBas];
+      if (masse) {
         const f = new Faces();
-        sol(f, r.masse, y - 0.002);
+        sol(f, masse, y - 0.002);
         niveaux[i].coiffe.add(f.mesh(M.tranche));
       }
     }
   }
-  return { racine, niveaux, sols };
+  return { racine, niveaux, sols, pans };
 }
 
 export function detruire(maison) {

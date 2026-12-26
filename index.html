@@ -54,6 +54,9 @@
         <button type="button" class="bouton icone" id="m-regler" aria-label="Régler">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/></svg>
         </button>
+        <button type="button" class="bouton icone" id="m-verrou" aria-label="Verrouiller à cette place" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9.500" rx="2"/><path class="ouvert" d="M8 11V7.500a4 4 0 0 1 7.600-1.700"/><path class="ferme" d="M8 11V7.500a4 4 0 0 1 8 0V11"/></svg>
+        </button>
         <button type="button" class="bouton icone" id="m-dupliquer" aria-label="Dupliquer">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2"/><path d="M15.5 5.5A1.5 1.5 0 0 0 14 4H5.500A1.500 1.500 0 0 0 4 5.500V14a1.500 1.500 0 0 0 1.500 1.500"/></svg>
         </button>
@@ -66,6 +69,10 @@
       </button>
       <button type="button" class="bouton icone flottant" id="recadrer" aria-label="Recadrer la maison">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>
+      </button>
+      <button type="button" class="bouton flottant voir-mur" id="voir-mur" aria-pressed="false" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 12h16M12 5v7M8 12v7M16 12v7" stroke-dasharray="2.500 2.500"/></svg>
+        Mur transparent
       </button>
       <nav class="visite" id="barre-visite" aria-label="Pièces à visiter" hidden>
         <div class="pieces" id="pieces-visite"></div>

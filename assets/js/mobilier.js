@@ -3,7 +3,7 @@ import * as THREE from '../vendor/three/three.min.js';
 import { fabriquer, modele } from './catalogue.js';
 import { finitions } from './finitions.js';
 import { elevation } from './plan.js';
-import { altitude, pieceDe, position } from './placement.js';
+import { altitude, pieceDe, position, surHotte } from './placement.js';
 
 const objets = new Map();
 let ombre = null;
@@ -38,8 +38,9 @@ export function situer(projet, i, m) {
   const n = projet.niveaux[i];
   const p = position(projet, n, m);
   const z = altitude(projet, n, m);
-  o.racine.position.set(p.x, elevation(projet, i) + z + (o.mod.tapis ? 0.006 : 0), p.y);
-  o.racine.rotation.y = (m.rot * Math.PI) / 180;
+  const r = surHotte(projet, n, m);
+  o.racine.position.set(p.x + (r ? r.dx : 0), elevation(projet, i) + z + (o.mod.tapis ? 0.006 : 0), p.y + (r ? r.dy : 0));
+  o.racine.rotation.set(r ? r.angle : 0, (m.rot * Math.PI) / 180, 0, 'YXZ');
 }
 
 /** Met les objets 3D en accord avec le projet. */
@@ -89,7 +90,7 @@ export function lampes(i) {
     o.racine.updateMatrixWorld();
     for (const l of o.lampes) {
       v.set(l.x, l.y, l.z).applyMatrix4(o.racine.matrixWorld);
-      res.push({ x: v.x, y: v.y, z: v.z, force: l.force });
+      res.push({ x: v.x, y: v.y, z: v.z, force: l.force, c: l.c });
     }
   }
   return res;

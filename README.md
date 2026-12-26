@@ -12,7 +12,7 @@ J'ai donc créé rapidement ce site, avec l'aide de Claude (Anthropic), pour qu'
 
 1. **Partir du réel.** Elle m'a donné un plan dessiné à la main, avec la surface de chaque pièce, et des photos de la maison. Ils ont servi à reconstruire les deux niveaux en 3D : murs, portes, fenêtres, escalier.
 2. **Commencer par une maison vide.** Il fallait d'abord que les volumes soient justes. Les dimensions restent modifiables, parce que le plan de départ est approximatif.
-3. **Suivre son style.** Elle m'a envoyé des images d'inspiration : tons crème et terracotta, bois clair, rotin, lin, laiton, plantes. Les finitions et la sélection de meubles viennent de là.
+3. **Suivre son style.** Elle m'a envoyé des images d'inspiration : tons crème et terracotta, bois clair, rotin, lin, laiton, plantes, puis son tableau d'idées. Les finitions et la sélection de meubles viennent de là.
 4. **La laisser choisir.** Tout peut être changé, annulé et enregistré en plusieurs versions, pour comparer sans rien perdre.
 
 ## La maison du site est une démo
@@ -25,8 +25,12 @@ Les plans de la vraie maison sont dans un fichier à part, que ma sœur garde et
 
 - **Voir la maison** du dessus, en 3D ou en visite pièce par pièce, de jour ou le soir avec les lampes allumées.
 - **Modifier le plan :** taille des pièces, hauteur sous plafond, portes et fenêtres.
-- **Choisir les finitions** de chaque pièce : peinture, papier peint, lambris, carrelage, parquet, béton, moquette, plinthes, portes, poignées, robinetterie, façades et plans de travail. Huit ambiances toutes prêtes servent de point de départ.
-- **Meubler** avec une sélection de 255 modèles dans le style de ses inspirations, dont on peut changer la taille, la couleur et la matière. Ce ne sont pas des meubles de marque : on leur donne les dimensions de ceux repérés en magasin.
+- **Choisir les finitions** de chaque pièce : peinture, papier peint, lambris, carrelage, parquet, béton, moquette, plinthes, portes, poignées, robinetterie, façades et plans de travail. Une porte, une fenêtre ou la cheminée se règlent aussi en les touchant. La taille des carreaux se règle au centimètre. Dix ambiances toutes prêtes servent de point de départ.
+- **Meubler** avec une sélection de 318 modèles dans le style de ses inspirations, dont on peut changer la taille, la couleur et la matière. Ce ne sont pas des meubles de marque : on leur donne les dimensions de ceux repérés en magasin.
+- **Transformer la cheminée :** forme de la hotte, pierre, parement, brique, béton, couleurs, et cadres posés sur la poutre ou accrochés à la hotte.
+- **Verrouiller un meuble** une fois sa place trouvée : il ne bouge plus.
+- **Réorganiser une pièce :** une fois les meubles choisis, l'app propose plusieurs dispositions qui laissent les passages libres. On les essaie d'un doigt et on garde celle qu'on préfère.
+- **Voir à travers un mur :** en 3D ou en visite, un mur touché devient transparent quelques secondes.
 - **Garder une trace :** plusieurs versions, une image, la liste des éléments choisis et les surfaces de murs et de sols.
 
 ## Comment s'en servir
@@ -36,7 +40,7 @@ Le site est pensé pour l'iPad et utilisable au doigt. Il fonctionne aussi sur o
 1. Ouvrir le site. La maison de démo s'affiche.
 2. Pour ouvrir une vraie maison, toucher le nom du projet en haut à gauche, puis **Importer un projet**, et choisir son fichier JSON.
 3. Choisir une pièce, puis passer par les onglets **Finitions** et **Meubles**.
-4. Toucher un meuble pour le sélectionner, le faire glisser pour le déplacer. La petite barre sert à le tourner, le régler, le dupliquer ou le supprimer.
+4. Toucher un meuble pour le sélectionner, le faire glisser pour le déplacer, tirer sur ses poignées pour changer sa taille. La petite barre sert à le tourner, le régler, le dupliquer ou le supprimer.
 
 | Vue | Gestes |
 | --- | --- |
@@ -67,6 +71,7 @@ assets/js/           le code
   plan.js, scene.js          murs, ouvertures, escalier
   finitions.js, matieres.js  revêtements et matières
   catalogue.js, meubles.js   modèles et fabrication des meubles
+  agencement.js              recherche de dispositions
   vue.js                     caméras, gestes, visite
   ui.js, panneau-*.js        interface
   demo.js                    maison fictive

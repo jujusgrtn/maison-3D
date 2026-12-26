@@ -65,6 +65,14 @@ export class Atelier {
     this.pile.pop();
   }
 
+  /** Exécute fn dans un repère penché autour de l'axe horizontal. */
+  penche(x, y, z, rx, fn) {
+    const m = new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, 0, 0)), V(1, 1, 1));
+    this.pile.push(this.base.clone().multiply(m));
+    fn();
+    this.pile.pop();
+  }
+
   ajoute(lot, g, x, y, z, rx = 0, ry = 0, rz = 0) {
     const m = new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), V(1, 1, 1));
     const total = this.base.clone().multiply(m);

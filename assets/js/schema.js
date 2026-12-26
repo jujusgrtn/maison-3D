@@ -1,9 +1,9 @@
 /* Contrôle des fichiers importés. Rien n'est repris tel quel : chaque champ
    attendu est vérifié puis recopié, le reste est ignoré. */
-import { COTES, OUVERTURES, coherent } from './plan.js';
+import { COTES, FORMES_CHEMINEE, OUVERTURES, coherent } from './plan.js';
 import { MATIERES, REVETEMENTS } from './matieres.js';
 import { PARTIES, modele } from './catalogue.js';
-import { FACADES, INTERRUPTEURS, PLINTHES, POIGNEES, PORTES } from './finitions.js';
+import { PARTIES_CHEMINEE, FACADES, INTERRUPTEURS, PLINTHES, POIGNEES, PORTES } from './finitions.js';
 
 const FORMAT = 'amenagement-maison';
 
@@ -37,6 +37,7 @@ function revetement(quoi, v) {
   const f = { t: v.t, motif: v.motif, c: v.c.toLowerCase() };
   if (couleur(v.c2)) f.c2 = v.c2.toLowerCase();
   if (v.r === true) f.r = true;
+  if (typeof v.k === 'number' && v.k >= 0.02 && v.k <= 2) f.k = v.k;
   return f;
 }
 function lireFinitions(v) {
@@ -66,6 +67,16 @@ function lireFini(v) {
   if (parmi(POIGNEES, v.poignee)) f.poignee = v.poignee;
   if (choixMatiere(v.m)) f.m = choixMatiere(v.m);
   if (choixMatiere(v.pm)) f.pm = choixMatiere(v.pm);
+  return Object.keys(f).length ? f : null;
+}
+
+function lireCheminee(v) {
+  if (!v || typeof v !== 'object') return null;
+  const mat = {};
+  for (const [k, q] of Object.entries(v.mat || {})) if (parmi(PARTIES_CHEMINEE, k) && choixMatiere(q)) mat[k] = choixMatiere(q);
+  const f = {};
+  if (parmi(FORMES_CHEMINEE, v.forme)) f.forme = v.forme;
+  if (Object.keys(mat).length) f.mat = mat;
   return Object.keys(f).length ? f : null;
 }
 
@@ -135,7 +146,9 @@ export function valider(brut) {
       }),
       objets: liste(n.objets, 40, 'les éléments fixes').map((o) => {
         if (o.type !== 'cheminee') throw new Error('Élément fixe inconnu.');
+        const fini = lireCheminee(o.fini);
         return {
+          ...(fini ? { fini } : {}),
           id: unique(o.id, 'un élément fixe'),
           type: o.type,
           piece: dansPiece(o.piece),
@@ -161,6 +174,7 @@ export function valider(brut) {
         };
         if (typeof m.z === 'number' && Number.isFinite(m.z)) q.z = Math.min(6, Math.max(0, m.z));
         if (m.libre === true) q.libre = true;
+        if (m.fixe === true) q.fixe = true;
         return q;
       })
     };
@@ -172,6 +186,7 @@ export function valider(brut) {
     haut: identifiant(e.haut, 'un escalier'),
     sens: COTES.includes(e.sens) ? e.sens : 'S',
     virage: COTES.includes(e.virage) ? e.virage : null,
+    ...(typeof e.avance === 'number' && e.avance > 0 && e.avance <= 2 ? { avance: e.avance } : {}),
     fin: typeof e.fin === 'string' && (Object.hasOwn(axes.x, e.fin) || Object.hasOwn(axes.y, e.fin)) ? e.fin : null
   }));
   const projet = { format: FORMAT, version: 1, nom: texte(brut.nom, 'Ma maison'), axes, niveaux, escaliers };

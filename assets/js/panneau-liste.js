@@ -1,9 +1,9 @@
 /* Onglet Liste : tout ce qui a été choisi, pièce par pièce, avec les surfaces. */
 import { choisir, etat, prevenir } from './etat.js';
 import { COTES, dimensions, horizontal, net, resoudre } from './plan.js';
-import { PARTIES, choixPartie, modele } from './catalogue.js';
+import { DETAILS, PARTIES, choixPartie, modele } from './catalogue.js';
 import { decrire, decrireRevetement } from './matieres.js';
-import { INTERRUPTEURS, PLINTHES, POIGNEES, PORTES, finiOuverture, finitions } from './finitions.js';
+import { INTERRUPTEURS, PARTIES_CHEMINEE, PLINTHES, POIGNEES, PORTES, finiCheminee, finiOuverture, finitions } from './finitions.js';
 import { objetDe } from './mobilier.js';
 import { dire, el, fmt1, titre } from './champs.js';
 import { nomFichier, telecharger } from './fichiers.js';
@@ -54,12 +54,17 @@ function lignes() {
         const v = finiOuverture(o);
         ajoute('Menuiserie', o.type === 'porte' ? 'Porte' : 'Portes de placard', `${PORTES[v.modele]}, ${decrire(v.m).toLowerCase()}${o.type === 'porte' ? `, poignée ${POIGNEES[v.poignee].toLowerCase()} ${decrire(v.pm).toLowerCase()}` : ''}`, { dim: `${Math.round(o.largeur * 100)} × ${Math.round(o.hauteur * 100)}` });
       }
+      for (const o of n.objets) {
+        if (o.piece !== piece.id) continue;
+        const v = finiCheminee(o);
+        ajoute('Finition', 'Cheminée', ['hotte', 'corps', 'poutre'].filter((k) => k !== 'hotte' || v.forme !== 'sans').map((k) => `${PARTIES_CHEMINEE[k][0].toLowerCase()} : ${decrire(v.mat[k]).toLowerCase()}`).join(' ; '));
+      }
       const vus = new Map();
       for (const m of n.meubles) {
         if (m.piece !== piece.id) continue;
         const mod = modele(m.modele);
         const obj = objetDe(m.id);
-        const detail = (obj ? obj.parties : []).map((k) => `${PARTIES[k][0].toLowerCase()} : ${decrire(choixPartie(mod, k, m.mat, f)).toLowerCase()}`).join(' ; ');
+        const detail = (obj ? obj.parties : []).filter((k) => !DETAILS.has(k) || m.mat[k]).map((k) => `${PARTIES[k][0].toLowerCase()} : ${decrire(choixPartie(mod, k, m.mat, f)).toLowerCase()}`).join(' ; ');
         const cle = `${mod.id}/${m.dim}/${detail}`;
         if (vus.has(cle)) { vus.get(cle).qte += 1; continue; }
         const l = { categorie: mod.type, nom: mod.nom, detail, qte: 1, dim: tailleCm(m.dim), id: m.id, niveau: i, piece: piece.id };

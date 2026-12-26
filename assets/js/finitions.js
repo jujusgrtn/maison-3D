@@ -6,7 +6,7 @@ export const PORTES = { pleine: 'Lisse', panneaux: 'Moulurée', vitree: 'Vitrée
 export const POIGNEES = { bec: 'Béquille', plate: 'Barre plate', bouton: 'Bouton', ronde: 'Béquille ronde' };
 export const INTERRUPTEURS = { carre: 'Carré', rond: 'Rond', levier: 'À levier' };
 export const PLINTHES = { droite: 'Droite', moulure: 'Moulurée', aucune: 'Aucune' };
-export const FACADES = { lisse: 'Lisse', cadre: 'À cadre', cannele: 'Cannelée', cannage: 'Cannage' };
+export const FACADES = { lisse: 'Lisse', cadre: 'À cadre', cannele: 'Cannelée', cannage: 'Cannage', gorge: 'Sans poignée' };
 
 const DEPART = {
   mur: { t: 'peinture', motif: 'mate', c: '#f5f3ee' },
@@ -74,7 +74,25 @@ export const AMBIANCES = [
     f: { mur: mur('#f7f3ec'), accent: mur('#b9bd9b'), sol: { t: 'parquet', motif: 'batons', c: '#cfa878' }, robinet: metal('#c79a55'), facade: L('#b9bd9b'), plan: { m: 'bois', c: '#cfa878' } }
   },
   {
+    nom: 'Beige minéral',
+    f: { mur: mur('#efe6d8', 'chaux'), accent: { t: 'mineral', motif: 'travertin', c: '#e3d3bd' }, sol: { t: 'parquet', motif: 'lames', c: '#d9bd95' }, robinet: metal('#c79a55'), facade: L('#c9b9a3'), styleFacade: 'gorge', plan: { m: 'pierre', c: '#e6d9c4' } }
+  },
+  {
+    nom: 'Bois et terre',
+    f: { mur: mur('#cdb597', 'chaux'), accent: { t: 'lambris', motif: 'tasseaux', c: '#8d6240', c2: '#f7f3ec' }, sol: { t: 'carrelage', motif: 'grand', c: '#d8c7ad', c2: '#a94f2c' }, robinet: metal('#26282a'), facade: { m: 'bois', c: '#8d6240' }, plan: { m: 'bois', c: '#b78a5a' } }
+  },
+  {
     nom: 'Nuit',
     f: { mur: mur('#f7f3ec'), accent: mur('#3f5560'), sol: { t: 'parquet', motif: 'lames', c: '#8d6240' }, robinet: metal('#26282a'), facade: L('#3f5560'), plan: { m: 'marbre', c: '#f4f1ec' } }
   }
 ];
+
+/** Cheminée : parties réglables et matières de départ. */
+export const PARTIES_CHEMINEE = {
+  hotte: ['Hotte', 'mural', L('#f5f3ee')], corps: ['Corps et socle', 'mural', L('#d3bd94')], poutre: ['Poutre', 'plan', L('#8a5836')],
+  linteau: ['Sole et linteau', 'mural', L('#8d5a44')], insert: ['Insert', 'menuiserie', L('#1d1f1f')], metal: ['Barres de l\u2019insert', 'metal', L('#9aa09e')]
+};
+export function finiCheminee(o) {
+  const f = o.fini || {};
+  return { forme: f.forme || 'origine', mat: Object.fromEntries(Object.entries(PARTIES_CHEMINEE).map(([k, v]) => [k, (f.mat && f.mat[k]) || v[2]])) };
+}
