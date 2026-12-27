@@ -1,10 +1,16 @@
 /* Finitions : réglages de départ, choix proposés et ambiances prêtes à l'emploi. */
-import { REVETEMENTS } from './matieres.js?v=17';
+import { REVETEMENTS } from './matieres.js?v=18';
 
 const L = (c) => ({ m: 'laque', c });
-export const PORTES = { pleine: 'Lisse', panneaux: 'Moulurée', vitree: 'Vitrée', verriere: 'Verrière', cannage: 'Cannage', lames: 'Rainurée', miroir: 'Miroir', persienne: 'Persiennes' };
+export const PORTES = {
+  pleine: 'Lisse', panneaux: 'Moulurée, deux panneaux', cadre: 'Moulurée, un grand cadre', haussmann: 'Moulurée, trois panneaux', campagne: 'Moulurée, haut arrondi',
+  cannelee: 'Cannelée', lames: 'Rainurée', grange: 'Grange', vitree: 'Vitrée', verriere: 'Verrière', cannage: 'Cannage', miroir: 'Miroir', persienne: 'Persiennes'
+};
+/** Modèles dont les panneaux peuvent avoir leur propre matière. */
+export const AVEC_PANNEAU = new Set(['panneaux', 'cadre', 'haussmann', 'campagne', 'cannelee', 'lames', 'grange', 'vitree', 'persienne']);
 export const POIGNEES = { bec: 'Béquille', plate: 'Barre plate', bouton: 'Bouton', ronde: 'Béquille ronde' };
 export const POIGNEES_PLACARD = { simple: 'Petite barre', plate: 'Barre plate', longue: 'Grande barre', bouton: 'Bouton', aucune: 'Sans poignée' };
+export const SYSTEMES_PORTE = { battant: 'Battante', double: 'Double', coulissant: 'Coulissante', galandage: 'À galandage' };
 export const SYSTEMES = { battant: 'Battantes', coulissant: 'Coulissantes', pliant: 'Pliantes' };
 /** Nombre de vantaux d'un placard : celui choisi, sinon selon la largeur. */
 export function nbVantaux(o, largeur) {
@@ -99,6 +105,28 @@ export const AMBIANCES = [
     nom: 'Nuit',
     f: { mur: mur('#f7f3ec'), accent: mur('#3f5560'), sol: { t: 'parquet', motif: 'lames', c: '#8d6240' }, robinet: metal('#26282a'), facade: L('#3f5560'), plan: { m: 'marbre', c: '#f4f1ec' } }
   }
+];
+
+/** Escalier : tout est au choix, à partir du bois d'origine. */
+const B = (c) => ({ m: 'bois', c });
+export const MOTIFS_CONTREMARCHE = { uni: 'Unies', alterne: 'Une sur deux', degrade: 'Dégradé', carreaux: 'Carreaux fleuris' };
+export const GARDES = { barreaux: 'Barreaux', fins: 'Barres fines', verre: 'Verre', cables: 'Câbles', claustra: 'Tasseaux', plein: 'Muret' };
+export const RAMPES = { aucune: 'Aucune', un: 'Un côté', autre: 'L\u2019autre côté', deux: 'Les deux' };
+export const MATIERES_ESCALIER = { marche: ['Marches', 'marche'], contre: ['Contremarches', 'mural'], contre2: ['Contremarches, seconde couleur', 'mural'], garde: ['Garde-corps', 'structure'], rampem: ['Main courante', 'structure'], tapism: ['Tapis', 'tapismarche'], limonm: ['Plinthe rampante', 'menuiserie'] };
+const ESCALIER = {
+  marche: B('#8a5836'), contre: B('#a26a42'), contre2: L('#b9bd9b'), motif: 'uni', garde: B('#8a5836'), style: 'barreaux',
+  rampe: 'aucune', rampem: { m: 'metal', c: '#c79a55' }, tapis: false, tapism: { m: 'boucle', c: '#dccbb2' }, limon: false, limonm: L('#f7f3ec'), led: false
+};
+export function finiEscalier(e) { return { ...ESCALIER, ...((e && e.fini) || {}) }; }
+export const STYLES_ESCALIER = [
+  ['Bois et blanc', { marche: B('#cfa878'), contre: L('#f7f3ec'), garde: L('#f7f3ec'), style: 'barreaux', rampe: 'un', rampem: B('#cfa878'), limon: true, limonm: L('#f7f3ec') }],
+  ['Noyer et laiton', { marche: B('#8d6240'), contre: B('#8d6240'), garde: { m: 'metal', c: '#c79a55' }, style: 'fins', rampe: 'un', rampem: { m: 'metal', c: '#c79a55' }, led: true }],
+  ['Carreaux fleuris', { marche: B('#cfa878'), contre: { m: 'ceramique', c: '#efe6d8' }, contre2: L('#c8744a'), motif: 'carreaux', garde: { m: 'metal', c: '#26282a' }, style: 'fins', rampe: 'un', rampem: B('#cfa878') }],
+  ['Dégradé sauge', { marche: B('#e3c9a3'), contre: L('#e9ead9'), contre2: L('#7d8a6a'), motif: 'degrade', garde: B('#e3c9a3'), style: 'claustra', rampe: 'un', rampem: B('#e3c9a3'), limon: true }],
+  ['Tapis terracotta', { marche: B('#8d6240'), contre: L('#f7f3ec'), garde: B('#8d6240'), style: 'barreaux', rampe: 'un', tapis: true, tapism: { m: 'boucle', c: '#c06a40' }, limon: true }],
+  ['Travertin et verre', { marche: { m: 'pierre', c: '#e6d9c4' }, contre: { m: 'pierre', c: '#e6d9c4' }, garde: { m: 'metal', c: '#c79a55' }, style: 'verre', rampe: 'un', led: true }],
+  ['Noir graphique', { marche: B('#cfa878'), contre: L('#3a3b3b'), contre2: L('#f7f3ec'), motif: 'alterne', garde: { m: 'metal', c: '#26282a' }, style: 'cables', rampe: 'deux', rampem: { m: 'metal', c: '#26282a' } }],
+  ['Béton doux', { marche: { m: 'beton', c: '#d6cbbb' }, contre: { m: 'beton', c: '#d6cbbb' }, garde: L('#efe6d8'), style: 'plein', rampe: 'un', rampem: B('#cfa878'), led: true }]
 ];
 
 /** Cheminée : parties réglables et matières de départ. */

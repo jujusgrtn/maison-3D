@@ -1,14 +1,14 @@
 /* Onglet Meubles : catalogue, ajout, fiche d'un meuble et ses commandes. */
-import { choisir, etat, finGroupe, meubleActif, modifier, niveauActif, prevenir } from './etat.js?v=17';
-import { CATALOGUE, NOMS_RAYONS, PARTIES, RAYONS, choixPartie, fabriquer, modele } from './catalogue.js?v=17';
-import { MATIERES } from './matieres.js?v=17';
-import { finitions } from './finitions.js?v=17';
-import { ajuster, ajusterPlacard, altitude, amener, attacher, bornesTaille, demi, pieceDe, placer, position, suivre } from './placement.js?v=17';
-import { vignette } from './vignettes.js?v=17';
-import { bouger, centreMeuble, ouvrir, regarderLumiere } from './vue.js?v=17';
-import { estOuvert, nbPortes, objetDe } from './mobilier.js?v=17';
-import { verrouiller } from './panneau-agencement.js?v=17';
-import { $, choix, dire, el, nuancier, pas, pendant, titre } from './champs.js?v=17';
+import { choisir, etat, finGroupe, meubleActif, modifier, niveauActif, prevenir } from './etat.js?v=18';
+import { CATALOGUE, NOMS_RAYONS, PARTIES, RAYONS, choixPartie, fabriquer, modele, reglagesDe } from './catalogue.js?v=18';
+import { MATIERES } from './matieres.js?v=18';
+import { finitions } from './finitions.js?v=18';
+import { aimanterAngle, ajuster, ajusterPlacard, altitude, amener, attacher, bornesTaille, demi, pieceDe, placer, poserSur, position, suivre } from './placement.js?v=18';
+import { vignette } from './vignettes.js?v=18';
+import { bouger, centreMeuble, ouvrir, regarderLumiere } from './vue.js?v=18';
+import { estOuvert, nbPortes, objetDe } from './mobilier.js?v=18';
+import { verrouiller } from './panneau-agencement.js?v=18';
+import { $, choix, dire, el, nuancier, pas, pendant, segments, titre } from './champs.js?v=18';
 
 let outils = { pieceCourante: () => null, montrer: () => {} };
 const cm = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 });
@@ -39,8 +39,9 @@ function trouver() {
   const mots = simple(filtre.texte).split(/\s+/).filter(Boolean).map((t) => (t.length > 3 ? t.replace(/[sx]$/, '') : t));
   return CATALOGUE.filter((m) => {
     if (!mots.length && filtre.rayon === 'nouveau' && !m.nouveau) return false;
+    if (!mots.length && filtre.rayon === 'angle' && !m.angle) return false;
     // une recherche porte sur tout le catalogue
-    if (!mots.length && !['tout', 'nouveau'].includes(filtre.rayon) && m.rayon !== filtre.rayon) return false;
+    if (!mots.length && !['tout', 'nouveau', 'angle'].includes(filtre.rayon) && m.rayon !== filtre.rayon) return false;
     if (filtre.type && m.type !== filtre.type) return false;
     if (filtre.large && m.dim[0] > Number(filtre.large) + 0.001) return false;
     if (!mots.every((t) => index.get(m.id).includes(t))) return false;
@@ -64,7 +65,7 @@ function construireCatalogue() {
   const trait = document.createElementNS('http://www.w3.org/2000/svg', 'path');
   trait.setAttribute('d', 'M17 17l4 4M10.5 18a7.500 7.500 0 1 0 0-15 7.500 7.500 0 0 0 0 15z');
   loupe.append(trait);
-  const rayons = el('div', { class: 'rayons', role: 'group', 'aria-label': 'Catégorie' }, ...[['tout', 'Tout'], ['nouveau', 'Nouveautés'], ...RAYONS].map(([k, nom]) => el('button', {
+  const rayons = el('div', { class: 'rayons', role: 'group', 'aria-label': 'Catégorie' }, ...[['tout', 'Tout'], ['nouveau', 'Nouveautés'], ['angle', 'D\u2019angle'], ...RAYONS].map(([k, nom]) => el('button', {
     type: 'button', 'data-rayon': k, onclick: () => { filtre.rayon = k; filtre.type = ''; filtre.texte = ''; recherche.value = ''; remplir(); }
   }, nom)));
   champType = el('div');
@@ -89,7 +90,7 @@ function construireCatalogue() {
 }
 function remplir() {
   for (const b of noeud.querySelectorAll('[data-rayon]')) b.setAttribute('aria-pressed', String(!filtre.texte && b.dataset.rayon === filtre.rayon));
-  const types = [...new Set(CATALOGUE.filter((m) => filtre.rayon === 'tout' || (filtre.rayon === 'nouveau' ? m.nouveau : m.rayon === filtre.rayon)).map((m) => m.type))];
+  const types = [...new Set(CATALOGUE.filter((m) => filtre.rayon === 'tout' || ({ nouveau: m.nouveau, angle: m.angle }[filtre.rayon] ?? m.rayon === filtre.rayon)).map((m) => m.type))];
   champType.hidden = Boolean(filtre.texte) || types.length < 2;
   champType.replaceChildren(choix('Type', [['', 'Tous les types'], ...types.map((t) => [t, t])], filtre.type, (v) => { filtre.type = v; remplir(); }));
   const liste = trouver();
@@ -102,7 +103,7 @@ function remplir() {
   }));
 }
 
-const RAYON_PIECE = { salon: 'salon', cuisine: 'cuisine', chambre: 'chambre', bain: 'bain', wc: 'bain', bureau: 'bureau', entree: 'entree', couloir: 'entree', cellier: 'cellier', garage: 'rangement', placard: 'rangement' };
+const RAYON_PIECE = { salon: 'salon', cuisine: 'cuisine', chambre: 'chambre', bain: 'bain', wc: 'bain', bureau: 'bureau', entree: 'entree', couloir: 'entree', cellier: 'cellier', garage: 'garage', placard: 'rangement' };
 let dernierePiece = null;
 export function panneauCatalogue(piece) {
   if (!noeud) construireCatalogue();
@@ -122,6 +123,7 @@ function ajouter(mod) {
   const n = niveauActif();
   const m = { id: identifiant(), modele: mod.id, piece: piece.id, x: 0, y: 0, rot: 0, dim: [...mod.dim], mat: {} };
   m.dim[2] = Math.min(m.dim[2], n.hauteur - 0.02);
+  if (mod.depart) m.z = Math.max(0, Math.min(mod.depart, n.hauteur - m.dim[2] - 0.05));
   const reduit = piece.type === 'placard';
   let remplace = false;
   modifier((p) => {
@@ -274,7 +276,16 @@ export function panneauMeuble(m) {
       if (!(x.placard === true && mod.placard === true)) q.dim = [...x.dim];
       q.dim[2] = Math.min(q.dim[2], n.hauteur - 0.02);
       q.mat = {};
+      delete q.opt;
+      if (x.depart) q.z = x.depart; else if (mod.depart) delete q.z;
     })) : null,
+    ...Object.entries(mod.reglages || {}).map(([k, [nom, liste, depart]]) => choix(nom, Object.entries(liste), reglagesDe(mod, m.opt)[k], (v) => changer((q) => {
+      q.opt = { ...(q.opt || {}), [k]: v };
+      if (v === depart) delete q.opt[k];
+      if (!Object.keys(q.opt).length) delete q.opt;
+    }))),
+    ...(mod.pose === 'mur' || m.fixe ? [] : orientation(m)),
+    ...(mod.pose === 'sol' && !mod.tapis && !mod.auPlafond && !m.fixe ? hauteurDePose(m, mod, n, z, changer) : []),
     ...(m.fixe ? [] : [el('h3', {}, 'Taille'),
       el('p', { class: 'note' }, 'Tire sur les poignées du meuble, ou règle ici au centimètre.'),
       dimension(0, 'Largeur'), dimension(1, 'Profondeur'), dimension(2, 'Hauteur'), ensemble]),
@@ -283,7 +294,7 @@ export function panneauMeuble(m) {
       libelle: 'Au-dessus du sol', cle: 'alt', unite: 'cm', valeur: Math.round(z * 1000) / 10, min: 0, max: Math.round(n.hauteur * 100), increment: 5,
       surChange: (v) => changer((q) => { q.z = v / 100; }, 'alt')
     }) : null,
-    mod.pose === 'mur' || m.fixe ? null : rotation(m),
+    !m.fixe && mod.pose === 'dessus' && typeof m.z === 'number' ? el('button', { type: 'button', class: 'bouton', 'data-cle': 'reposer', onclick: () => changer((q) => { delete q.z; }) }, 'Reposer sur le meuble ou au sol') : null,
     ...(mod.projecteur ? reglagesProjecteur(m, changer) : []),
     champNom(m, mod, changer),
     el('h3', {}, 'Couleurs et matières'),
@@ -322,12 +333,49 @@ function champNom(m, mod, changer) {
   c.addEventListener('change', () => { const v = c.value.trim(); changer((q) => { if (v) q.nom = v; else delete q.nom; }); });
   return el('div', { class: 'champ' }, el('label', { for: 'nom-meuble' }, 'Nom dans les calques'), c);
 }
-function rotation(m) {
-  const r = el('input', { type: 'range', id: 'rotation', min: 0, max: 345, step: 15, 'data-cle': 'rotation' });
-  r.value = ((Math.round(m.rot) % 360) + 360) % 360;
-  r.addEventListener('input', () => pendant(() => tournerDe(Number(r.value) - meubleActif().rot, 'rotation')));
+/** Orientation libre, au degré : curseur, valeur exacte et huitièmes de tour. */
+function orientation(m) {
+  const angle = ((Math.round(m.rot) % 360) + 360) % 360;
+  const r = el('input', { type: 'range', id: 'rotation', min: 0, max: 359, step: 1, 'data-cle': 'rotation', 'aria-label': 'Orientation du meuble' });
+  r.value = angle;
+  r.addEventListener('input', () => pendant(() => tournerDe(aimanterAngle(Number(r.value)) - meubleActif().rot, 'rotation')));
   r.addEventListener('change', () => { finGroupe(); prevenir('panneau'); });
-  return el('div', { class: 'champ' }, el('label', { for: 'rotation' }, 'Rotation'), r);
+  const bouton = (nom, cle, fn) => el('button', { type: 'button', class: 'bouton', 'data-cle': cle, onclick: fn }, nom);
+  return [
+    el('h3', {}, 'Orientation'),
+    el('p', { class: 'note' }, 'Tourne la poignée ronde du meuble, ou choisis l\u2019angle ici.'),
+    r,
+    pas({ libelle: 'Angle', cle: 'angle', unite: '°', valeur: angle, min: -10, max: 370, increment: 5, surChange: (v) => tournerDe(v - m.rot, `${m.id}-angle`) }),
+    el('div', { class: 'duo' }, bouton('Tourner de 45°', 'tour-45', () => tournerDe(45)), bouton('Remettre droit', 'tour-droit', () => tournerDe(Math.round(m.rot / 90) * 90 - m.rot)))
+  ];
+}
+/** Segments dont la largeur suit le texte. */
+function segmentsAuto(...a) { const s = segments(...a); s.classList.add('auto'); return s; }
+/** Au sol, sur un autre meuble, ou à une hauteur choisie. */
+function hauteurDePose(m, mod, n, z, changer) {
+  const mode = typeof m.z === 'number' ? 'libre' : (m.sur ? 'sur' : 'sol');
+  const regler = (v) => {
+    if (v === 'sur') {
+      let support = null;
+      changer((q, niveau, p) => { support = poserSur(p, niveau, q); });
+      if (!support) { dire('Aucun meuble de cette pièce ne peut le porter. Ajoute par exemple un socle, dans Cellier.', 5000); return; }
+      const reste = n.hauteur - altitude(etat.projet, niveauActif(), meubleActif()) - m.dim[2];
+      dire(reste < 0.02 ? 'Posé, mais il touche le plafond : réduis sa hauteur.' : `Posé sur : ${nomMeuble(support)}. Glisse-le pour le décaler.`, 5000);
+      return;
+    }
+    changer((q) => {
+      delete q.sur;
+      if (v === 'libre') q.z = Math.round(Math.max(z, 0.3) * 100) / 100; else delete q.z;
+    });
+  };
+  return [
+    el('h3', {}, 'Hauteur de pose'),
+    segmentsAuto('Hauteur de pose', [['sol', 'Au sol'], ['sur', 'Sur un meuble'], ['libre', 'Au choix']], mode, regler),
+    mode === 'libre' ? pas({
+      libelle: 'Au-dessus du sol', cle: 'alt', unite: 'cm', valeur: Math.round(z * 1000) / 10, min: 0, max: Math.round((n.hauteur - m.dim[2]) * 100), increment: 5,
+      surChange: (v) => changer((q) => { q.z = v / 100; }, 'alt')
+    }) : null
+  ];
 }
 
 /* ---------- barre d'outils posée près du meuble ---------- */
@@ -357,7 +405,7 @@ export function initMeubles(o) {
     t.bouge = true;
     const a = Math.atan2(ev.clientY - t.r.top - t.c.y, ev.clientX - t.r.left - t.c.x);
     const m = meubleActif();
-    m.rot = (((Math.round((t.rot - ((a - t.a) * 180) / Math.PI) / 15) * 15) % 360) + 360) % 360;
+    m.rot = aimanterAngle(t.rot - ((a - t.a) * 180) / Math.PI);
     m.libre = true;
     suivre(etat.projet, niveauActif(), m, t.liens);
     bouger(t.liens);

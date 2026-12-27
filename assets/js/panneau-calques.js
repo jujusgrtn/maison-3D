@@ -1,13 +1,13 @@
 /* Onglet Calques : tous les éléments d'une pièce, pour les trouver, les masquer ou les verrouiller. */
-import { choisir, etat, meubleActif, modifier, niveauActif, prevenir } from './etat.js?v=17';
-import { NOMS_COTES, OUVERTURES, resoudre } from './plan.js?v=17';
-import { modele } from './catalogue.js?v=17';
-import { vignette } from './vignettes.js?v=17';
-import { ouvrir, regarder } from './vue.js?v=17';
-import { estOuvert, nbPortes } from './mobilier.js?v=17';
-import { nomMeuble, tailleCm } from './panneau-meubles.js?v=17';
-import { verrouiller } from './panneau-agencement.js?v=17';
-import { dire, el, icone, ouvrirSection } from './champs.js?v=17';
+import { choisir, etat, meubleActif, modifier, niveauActif, prevenir } from './etat.js?v=18';
+import { NOMS_COTES, OUVERTURES, resoudre } from './plan.js?v=18';
+import { modele } from './catalogue.js?v=18';
+import { vignette } from './vignettes.js?v=18';
+import { ouvrir, regarder } from './vue.js?v=18';
+import { estOuvert, nbPortes } from './mobilier.js?v=18';
+import { nomMeuble, tailleCm } from './panneau-meubles.js?v=18';
+import { verrouiller } from './panneau-agencement.js?v=18';
+import { dire, el, icone, ouvrirSection } from './champs.js?v=18';
 
 const DESSINS = {
   oeil: ['M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z', 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z'],

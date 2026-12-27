@@ -1,9 +1,9 @@
 /* Affichage des meubles : un objet par meuble, reconstruit seulement s'il change. */
 import * as THREE from '../vendor/three/three.min.js';
-import { fabriquer, modele } from './catalogue.js?v=17';
-import { finitions } from './finitions.js?v=17';
-import { elevation } from './plan.js?v=17';
-import { altitude, pieceDe, position, surHotte } from './placement.js?v=17';
+import { fabriquer, modele } from './catalogue.js?v=18';
+import { finitions } from './finitions.js?v=18';
+import { elevation } from './plan.js?v=18';
+import { altitude, pieceDe, position, surHotte } from './placement.js?v=18';
 
 const objets = new Map();
 /** Portes ouvertes : meuble → numéro de porte → { k: degré, but: 0 ou 1 }. Rien n'est enregistré. */
@@ -75,6 +75,9 @@ export function situer(projet, i, m) {
   const p = position(projet, n, m);
   const z = altitude(projet, n, m);
   const r = surHotte(projet, n, m);
+  // un meuble suspendu ne pose pas d'ombre sous lui
+  const s = o.racine.getObjectByName('ombre');
+  if (s) s.visible = z < 0.01 || m.sur === true;
   o.racine.position.set(p.x + (r ? r.dx : 0), elevation(projet, i) + z + (o.mod.tapis ? 0.006 : 0), p.y + (r ? r.dy : 0));
   o.racine.rotation.set(r ? r.angle : 0, (m.rot * Math.PI) / 180, 0, 'YXZ');
 }
@@ -86,20 +89,21 @@ export function majMobilier(projet, parents) {
     for (const m of n.meubles) {
       const mod = modele(m.modele);
       const f = finitions(pieceDe(n, m));
-      const cle = JSON.stringify([m.modele, m.dim, m.mat, f.robinet, mod.fn === 'credence' && f.credence, mod.cuisine ? [f.facade, f.plan, f.styleFacade, f.poigneeCuisine, f.metalCuisine] : 0, m.halo || 0, signature(m.id)]);
+      const cle = JSON.stringify([m.modele, m.dim, m.mat, f.robinet, mod.fn === 'credence' && f.credence, mod.cuisine ? [f.facade, f.plan, f.styleFacade, f.poigneeCuisine, f.metalCuisine] : 0, m.halo || 0, m.opt || 0, signature(m.id)]);
       vus.add(m.id);
       let o = objets.get(m.id);
       if (!o || o.cle !== cle) {
         if (o) liberer(o);
-        const { groupe, lampes, parties, mobiles, projections: projete } = fabriquer(mod, m.dim, m.mat, f, (q) => degre(m.id, q), m.halo);
+        const { groupe, lampes, parties, mobiles, projections: projete } = fabriquer(mod, m.dim, m.mat, f, (q) => degre(m.id, q), m.halo, m.opt);
         const racine = new THREE.Group();
         racine.add(groupe);
-        if (mod.pose === 'sol' && !mod.tapis) {
+        if (mod.pose === 'sol' && !mod.tapis && !mod.sansOmbre) {
           const g = new THREE.PlaneGeometry(m.dim[0] + 0.24, m.dim[1] + 0.24);
           g.rotateX(-Math.PI / 2);
           const s = new THREE.Mesh(g, matiereOmbre());
           s.position.y = 0.022;
           s.renderOrder = 1;
+          s.name = 'ombre';
           racine.add(s);
         }
         racine.traverse((x) => {

@@ -1,7 +1,7 @@
 /* Champs réutilisés par les panneaux : pas à pas, choix, nuanciers. */
-import { finGroupe, prevenir } from './etat.js?v=17';
-import { MATIERES, NEUTRES, PALETTE_BOIS, REVETEMENTS, USAGES, apercuRevetement, bicolore, tailleCarreau } from './matieres.js?v=17';
-import { revetementNeuf } from './finitions.js?v=17';
+import { finGroupe, prevenir } from './etat.js?v=18';
+import { MATIERES, NEUTRES, PALETTE_BOIS, REVETEMENTS, USAGES, apercuRevetement, bicolore, tailleCarreau } from './matieres.js?v=18';
+import { revetementNeuf } from './finitions.js?v=18';
 
 export const $ = (id) => document.getElementById(id);
 export const fmt = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -20,9 +20,11 @@ export function el(nom, attributs = {}, ...enfants) {
 }
 
 let minuteur = 0;
-export function dire(message, duree = 3200) {
+/** Message passager. « action » : { nom, fn } ajoute un bouton. */
+export function dire(message, duree = 3200, action = null) {
   const a = $('astuce');
   a.textContent = message;
+  if (action) a.append(' ', el('button', { type: 'button', class: 'lien', onclick: () => { a.classList.add('cachee'); action.fn(); } }, action.nom));
   a.classList.remove('cachee');
   clearTimeout(minuteur);
   minuteur = setTimeout(() => a.classList.add('cachee'), duree);
@@ -191,7 +193,7 @@ function reglageCarreau(quoi, f, [l, h], surChange) {
     pas({ libelle: 'Largeur', cle: `carreau-${quoi}`, unite: 'cm', valeur: cm, min: 2, max: 150, increment: 5, surChange: (v) => surChange({ ...f, k: v / 100 }, `carreau-${quoi}`) }));
 }
 
-const ouverts = new Set(['Ambiances', 'Murs']);
+const ouverts = new Set(['Ambiances', 'Murs', 'Styles d\u2019escalier']);
 export function ouvrirSection(nom) { ouverts.add(nom); }
 /** Section repliable qui se souvient de son état. */
 export function section(nom, ...contenu) {

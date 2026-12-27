@@ -132,6 +132,9 @@ svg {
 .flottant { position: absolute; right: 12px; top: 12px; }
 .voir-mur { right: 64px; }
 .voir-calques { right: auto; left: calc(12px + env(safe-area-inset-left)); }
+.voir-portes { right: auto; left: calc(12px + env(safe-area-inset-left)); top: 64px; }
+.voir-portes.cote { left: calc(138px + env(safe-area-inset-left)); top: 12px; }
+.voir-film { top: 64px; }
 
 .etiquette {
   position: absolute;
@@ -177,6 +180,9 @@ svg {
 .poignee.horizontale::before { width: 16px; height: 34px; }
 .poignee.taille::before { width: 12px; height: 28px; background: var(--encre); }
 .poignee.taille { cursor: move; }
+.poignee.tour::before { width: 34px; height: 34px; border-radius: 50%; background: var(--terre); }
+.poignee.tour::after { content: ""; position: absolute; left: 50%; top: 50%; width: 15px; height: 15px; margin: -7.500px 0 0 -7.500px; border: 2.500px solid var(--blanc); border-right-color: transparent; border-radius: 50%; }
+.poignee.tour { cursor: grab; }
 .poignee.verticale { cursor: ns-resize; }
 .poignee.horizontale { cursor: ew-resize; }
 
@@ -196,7 +202,32 @@ svg {
   pointer-events: none;
 }
 .astuce.cachee { opacity: 0; }
-.en-visite .astuce { bottom: auto; top: 68px; }
+.en-visite .astuce { bottom: auto; top: 120px; }
+.astuce .lien { min-height: 32px; padding: 2px 6px; border: 0; background: none; color: inherit; font-weight: 650; text-decoration: underline; text-underline-offset: 3px; pointer-events: auto; }
+.astuce.cachee .lien { pointer-events: none; }
+
+/* visite en vidéo */
+.film-noir { position: absolute; inset: 0; background: #101716; opacity: 0; pointer-events: none; }
+.barre-film {
+  position: absolute;
+  left: 50%;
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: min(560px, calc(100% - 24px));
+  padding: 8px 8px 8px 18px;
+  border-radius: var(--rayon);
+  background: var(--blanc);
+  transform: translateX(-50%);
+}
+.barre-film strong { min-width: 7em; font-weight: 650; }
+.barre-film progress { flex: 1; min-width: 0; height: 6px; accent-color: var(--terre); }
+.barre-film.rec strong::before { content: ""; display: inline-block; width: 11px; height: 11px; margin-right: 9px; border-radius: 50%; background: #c62f1d; }
+.en-film .flottant, .en-film .manette, .en-film .visite, .en-film .barre, .en-film .astuce, .en-film .calque { display: none; }
+.en-film .scene { background: #101716; }
+.duree { margin: 0; font-weight: 650; }
+#video { width: 100%; max-height: 56vh; border-radius: var(--rayon); background: #101716; }
 
 /* visite */
 .visite { position: absolute; left: 0; right: 0; bottom: 0; padding: 10px 12px calc(12px + env(safe-area-inset-bottom)); pointer-events: none; }
@@ -324,6 +355,12 @@ input[type="range"] { width: 100%; height: 44px; margin: 0; accent-color: var(--
 .ambiances b { display: block; }
 .coche { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 550; }
 .coche input { width: 24px; height: 24px; margin: 0; accent-color: var(--encre); }
+
+.motifs.portes { grid-template-columns: repeat(4, 1fr); }
+.motifs.portes button { font-size: .78rem; padding: 6px 4px; }
+.motifs.portes canvas { width: auto; height: 84px; }
+.segments.auto button { flex: 1 1 auto; }
+.segments.quatre { display: grid; grid-template-columns: 1fr 1fr; }
 
 /* catalogue */
 .recherche { position: relative; }

@@ -1,9 +1,9 @@
 /* Réorganisation d'une pièce : cherche plusieurs dispositions avec les meubles déjà choisis.
    Tout est calculé ici, sur l'appareil. Aucun meuble n'est ajouté, retiré ou redimensionné.
    Repère : coin haut gauche de la pièce, en mètres. */
-import { modele } from './catalogue.js?v=17';
-import { horizontal, ligne, net, resoudre, tremies } from './plan.js?v=17';
-import { ROT, altitude, attacher, coteDe, demi, position, surHotte } from './placement.js?v=17';
+import { modele } from './catalogue.js?v=18';
+import { horizontal, ligne, net, resoudre, tremies } from './plan.js?v=18';
+import { ROT, altitude, attacher, coteDe, demi, position, surHotte } from './placement.js?v=18';
 
 const RAD = Math.PI / 180;
 const COTES = ['N', 'E', 'S', 'O'];
@@ -159,7 +159,7 @@ function former(projet, niveau, piece, P, souplesse) {
     const mod = modele(m.modele);
     if (pris.has(m.id)) continue;
     // rideaux, bandeaux et objets sans support restent où ils sont
-    if (mod.rideau || mod.pose === 'dessus' || surHotte(projet, niveau, m)) { pris.add(m.id); immobiles.push(m); }
+    if (mod.rideau || mod.pose === 'dessus' || m.sur || surHotte(projet, niveau, m)) { pris.add(m.id); immobiles.push(m); }
     else if (fixes.has(m.id)) { pris.add(m.id); immobiles.push(m); }
   }
   // les suspensions suivent la table ou l'îlot qu'elles éclairent
@@ -319,6 +319,10 @@ function candidats(P, e, poses, r) {
   const g = Math.min(...e.solides.map((f) => f.x0));
   const d = Math.max(...e.solides.map((f) => f.x1));
   const Q = e.m.dim[1] / 2;
+  if (e.mod.coin && !e.mod.cuisine) {
+    const [a, b] = [e.m.dim[0] / 2, Q];
+    return [{ x: a, y: b, rot: 0, mur: 'N' }, { x: P.L - b, y: a, rot: 270, mur: 'E' }, { x: P.L - a, y: P.l - b, rot: 180, mur: 'S' }, { x: b, y: P.l - a, rot: 90, mur: 'O' }];
+  }
   if (e.dos) {
     for (const cote of COTES) {
       const h = horizontal(cote);

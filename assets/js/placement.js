@@ -1,7 +1,7 @@
 /* Pose des meubles : murs, voisins, hauteur, recherche d'une place libre.
    La position d'un meuble est mesurée depuis le coin haut gauche de sa pièce. */
-import { modele } from './catalogue.js?v=17';
-import { brut, foyer, horizontal, ligne, net, resoudre, tremies } from './plan.js?v=17';
+import { modele } from './catalogue.js?v=18';
+import { brut, foyer, horizontal, ligne, net, resoudre, tremies } from './plan.js?v=18';
 
 const RAD = Math.PI / 180;
 export const ROT = { N: 0, S: 180, O: 90, E: -90 };
@@ -76,20 +76,29 @@ export function surHotte(projet, niveau, m) {
   return null;
 }
 
-/** Hauteur du bas du meuble au-dessus du sol. */
-export function altitude(projet, niveau, m) {
+/** Vrai si l'on peut poser un autre meuble sur celui-ci. */
+export function porteur(mod, m) { return mod.pose === 'sol' && !mod.tapis && mod.type !== 'Véhicule' && (Boolean(mod.support) || m.dim[2] <= 1.5); }
+/** Angle entier, attiré par les huitièmes de tour. */
+export function aimanterAngle(r) {
+  const n = ((Math.round(r) % 360) + 360) % 360;
+  const pres = Math.round(n / 45) * 45;
+  return Math.abs(n - pres) <= 4 ? pres % 360 : n;
+}
+
+/** Hauteur du bas du meuble au-dessus du sol. « vus » évite de tourner en rond entre deux meubles empilés. */
+export function altitude(projet, niveau, m, vus = []) {
   const mod = modele(m.modele);
   const H = niveau.hauteur;
   if (mod.pose === 'plafond' || mod.auPlafond) return H - m.dim[2];
   if (typeof m.z === 'number') return Math.max(0, Math.min(m.z, H - Math.min(m.dim[2], H)));
   if (mod.pose === 'mur') return Math.max(0, Math.min(mod.z, H - m.dim[2]));
-  if (mod.pose !== 'dessus') return 0;
+  if (mod.pose !== 'dessus' && !m.sur) return 0;
   const p = position(projet, niveau, m);
   const foyerIci = surCheminee(projet, niveau, m.piece, p.x, p.y);
   let haut = foyerIci ? foyerIci.z.y : 0;
   for (const s of niveau.meubles) {
     const ms = modele(s.modele);
-    if (s === m || s.id === m.id || !ms.support || s.piece !== m.piece) continue;
+    if (s.id === m.id || vus.includes(s.id) || s.piece !== m.piece || !(ms.support || (m.sur && porteur(ms, s)))) continue;
     // point ramené dans le repère du support, pour gérer les meubles tournés
     const q = position(projet, niveau, s);
     const a = s.rot * RAD;
@@ -98,11 +107,11 @@ export function altitude(projet, niveau, m) {
     const u = dx * Math.cos(a) - dy * Math.sin(a);
     const v = dx * Math.sin(a) + dy * Math.cos(a);
     if (Math.abs(u) > s.dim[0] / 2 + 0.01 || Math.abs(v) > s.dim[1] / 2 + 0.01) continue;
-    const base = ms.pose === 'mur' ? altitude(projet, niveau, s) : 0;
-    const plateau = ms.support === true ? s.dim[2] : ms.support * (s.dim[2] / ms.dim[2]);
+    const base = ms.pose === 'mur' || s.sur || typeof s.z === 'number' ? altitude(projet, niveau, s, [...vus, m.id]) : 0;
+    const plateau = typeof ms.support !== 'number' ? s.dim[2] : ms.support * (s.dim[2] / ms.dim[2]);
     haut = Math.max(haut, base + plateau);
   }
-  return Math.min(haut, H - 0.05);
+  return Math.max(0, Math.min(haut, H - (m.sur ? m.dim[2] : 0.05)));
 }
 
 export function pieceSous(projet, niveau, x, y) {
@@ -135,6 +144,37 @@ function interval(projet, niveau, m) {
   return [z, z + m.dim[2]];
 }
 
+/** Pose un meuble sur le meilleur support de la pièce. Renvoie ce support, ou null s'il n'y en a pas. */
+export function poserSur(projet, niveau, m) {
+  const p = position(projet, niveau, m);
+  const portes = new Set(poses(projet, niveau, m).map((e) => e.id));
+  let choix = null;
+  for (const s of niveau.meubles) {
+    const ms = modele(s.modele);
+    if (s.id === m.id || s.piece !== m.piece || portes.has(s.id) || !porteur(ms, s)) continue;
+    const q = position(projet, niveau, s);
+    // de préférence assez large, proche, et fait pour cela
+    const manque = Math.max(0, m.dim[0] - s.dim[0] - 0.06) + Math.max(0, m.dim[1] - s.dim[1] - 0.1);
+    const note = Math.hypot(q.x - p.x, q.y - p.y) + manque * 6 + (ms.type === 'Socle' ? -1.5 : 0) + (ms.support ? 0 : 1);
+    if (manque < 0.45 && (!choix || note < choix.note)) choix = { note, s, q };
+  }
+  if (!choix) return null;
+  m.sur = true;
+  delete m.z;
+  m.rot = choix.s.rot;
+  poser(projet, niveau, m, choix.q.x, choix.q.y);
+  return choix.s;
+}
+
+const COINS = [['N', 0, 0], ['E', 1, 0], ['S', 1, 1], ['O', 0, 1]];
+/** Cale un meuble d'angle dans un coin de sa pièce (0 à 3, dans le sens des aiguilles). */
+function caler(projet, niveau, m, i) {
+  const r = net(projet, pieceDe(niveau, m));
+  const [cote, x, y] = COINS[i];
+  m.rot = ROT[cote];
+  poser(projet, niveau, m, x ? r.x1 : r.x0, y ? r.y1 : r.y0);
+}
+
 /** Déplace un meuble vers un point de la maison, avec aimantation. */
 export function amener(projet, niveau, m, x, y) {
   const mod = modele(m.modele);
@@ -153,6 +193,9 @@ export function amener(projet, niveau, m, x, y) {
       }
     }
     plaquer(projet, niveau, m, cote, a);
+  } else if (mod.coin && !m.libre && coinProche(projet, piece, m, x, y) >= 0) {
+    caler(projet, niveau, m, coinProche(projet, piece, m, x, y));
+    return;
   } else {
     if (mod.adosse && !m.libre) {
       const cote = coteProche(projet, piece, x, y);
@@ -211,6 +254,13 @@ export function amener(projet, niveau, m, x, y) {
     poser(projet, niveau, m, p.x + dx, p.y + dy);
   }
 }
+/** Coin de pièce visé par un meuble d'angle, ou -1. */
+function coinProche(projet, piece, m, x, y) {
+  const r = net(projet, piece);
+  const d = COINS.map(([, i, j]) => Math.max(Math.abs(x - (i ? r.x1 : r.x0)), Math.abs(y - (j ? r.y1 : r.y0))));
+  const i = d.indexOf(Math.min(...d));
+  return d[i] < Math.max(m.dim[0], m.dim[1]) / 2 + 0.35 ? i : -1;
+}
 export function coteDe(m) {
   const r = ((Math.round(m.rot) % 360) + 360) % 360;
   return { 0: 'N', 180: 'S', 90: 'O', 270: 'E' }[r] || 'N';
@@ -218,11 +268,13 @@ export function coteDe(m) {
 
 /** Objets posés sur un meuble : ils le suivent. */
 export function poses(projet, niveau, m) {
-  if (!modele(m.modele).support) return [];
+  const mod = modele(m.modele);
+  const porte = porteur(mod, m);
+  if (!mod.support && !porte) return [];
   const p = position(projet, niveau, m);
   const a = m.rot * RAD;
   return niveau.meubles.filter((e) => {
-    if (e.id === m.id || e.piece !== m.piece || modele(e.modele).pose !== 'dessus' || typeof e.z === 'number') return false;
+    if (e.id === m.id || e.piece !== m.piece || typeof e.z === 'number' || !(e.sur ? porte : mod.support && modele(e.modele).pose === 'dessus')) return false;
     const q = position(projet, niveau, e);
     const [dx, dy] = [q.x - p.x, q.y - p.y];
     return Math.abs(dx * Math.cos(a) - dy * Math.sin(a)) <= m.dim[0] / 2 + 0.01 && Math.abs(dx * Math.sin(a) + dy * Math.cos(a)) <= m.dim[1] / 2 + 0.01;
@@ -438,6 +490,16 @@ export function placer(projet, niveau, m) {
       return;
     }
   }
+  if (mod.coin) {
+    let choix = null;
+    for (let i = 0; i < 4; i += 1) {
+      caler(projet, niveau, m, i);
+      const note = gene(projet, niveau, m) * 100 + i * 0.01 + (mod.cuisine ? voisinage(projet, niveau, m, 0, 0, 0) : 0);
+      if (!choix || note < choix.note) choix = { note, i };
+    }
+    caler(projet, niveau, m, choix.i);
+    return;
+  }
   if (mod.pose === 'mur' || mod.adosse) {
     let choix = null;
     for (const cote of COTES) {
@@ -449,7 +511,6 @@ export function placer(projet, niveau, m) {
       pas.push(a1 - demiL, (a0 + a1) / 2);
       for (const a of pas) {
         plaquer(projet, niveau, m, cote, a);
-        if (mod.coin && !(cote === 'N' && a === pas[0])) { if (Math.abs(a - a0 - demiL) > 0.01) continue; }
         let note = gene(projet, niveau, m) * 100;
         // au milieu du mur de préférence ; collé aux voisins pour la cuisine
         note += Math.abs(a - (a0 + a1) / 2) * 0.05 - (a1 - a0) * 0.08;

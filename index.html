@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: blob:; manifest-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: blob:; media-src blob:; manifest-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex">
   <meta name="description" content="Aménager une maison en 3D sur iPad, sans compte et sans envoi de données.">
@@ -14,8 +14,8 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icone-192.png">
   <link rel="apple-touch-icon" href="./assets/icons/icone-180.png">
-  <link rel="stylesheet" href="./assets/css/app.css?v=17">
-  <script type="module" src="./assets/js/main.js?v=17"></script>
+  <link rel="stylesheet" href="./assets/css/app.css?v=18">
+  <script type="module" src="./assets/js/main.js?v=18"></script>
 </head>
 <body>
   <h1 class="invisible">Aménager ma maison</h1>
@@ -81,6 +81,20 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 12h16M12 5v7M8 12v7M16 12v7" stroke-dasharray="2.500 2.500"/></svg>
         Mur transparent
       </button>
+      <button type="button" class="bouton flottant voir-portes" id="voir-portes" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4h12v17M3 21h18"/><path d="M14.500 12v1.500"/></svg>
+        <span id="voir-portes-nom">Fermer les portes</span>
+      </button>
+      <button type="button" class="bouton flottant voir-film" id="voir-film" aria-haspopup="dialog" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6.500" width="12.500" height="11" rx="2"/><path d="m15.500 11 5.500-3v8l-5.500-3z"/></svg>
+        Visite en vidéo
+      </button>
+      <div class="film-noir" id="film-noir"></div>
+      <div class="barre-film" id="barre-film" hidden>
+        <strong id="film-nom" role="status"></strong>
+        <progress id="film-progres" max="1" value="0" aria-label="Avancement de la visite"></progress>
+        <button type="button" class="bouton" id="film-arret">Arrêter</button>
+      </div>
       <nav class="visite" id="barre-visite" aria-label="Pièces à visiter" hidden>
         <div class="pieces" id="pieces-visite"></div>
       </nav>
@@ -127,6 +141,33 @@
       </div>
       <ul class="versions" id="versions"></ul>
       <p class="note">Tout reste sur cet appareil. Exporte ton projet de temps en temps : si tu effaces les données de Safari, les versions enregistrées ici disparaissent.</p>
+    </div>
+  </dialog>
+
+  <dialog class="fenetre" id="fenetre-film" aria-labelledby="titre-film">
+    <div class="entete">
+      <h2 id="titre-film">Visite en vidéo</h2>
+      <button type="button" class="bouton icone" id="fermer-film" aria-label="Fermer">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <div class="corps" id="film-corps"></div>
+  </dialog>
+
+  <dialog class="fenetre" id="fenetre-video" aria-labelledby="titre-video">
+    <div class="entete">
+      <h2 id="titre-video">Ta vidéo est prête</h2>
+      <button type="button" class="bouton icone" id="fermer-video" aria-label="Fermer">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <div class="corps">
+      <video id="video" controls playsinline></video>
+      <p class="note" id="video-poids"></p>
+      <div class="actions">
+        <button type="button" class="bouton plein" id="video-enregistrer">Télécharger la vidéo</button>
+        <button type="button" class="bouton" id="video-partager">Partager</button>
+      </div>
     </div>
   </dialog>
 

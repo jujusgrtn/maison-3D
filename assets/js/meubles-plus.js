@@ -1,7 +1,7 @@
 /* Suite des meubles : salle de bain, bureau, cellier, intérieurs de placard et projecteurs d'ambiance. */
 import {
   CONTENUS, FABRIQUE, PLANTES, TEINTES, bacOuvert, boiteTiroir, bouteille, caisson, contour, deuxCotes, etages, linge, livres, panier, pieds, pot, rangee, robinet, vasePetit
-} from './meubles.js?v=17';
+} from './meubles.js?v=18';
 
 const { PI, max, min, round, floor, cos, sin } = Math;
 const HABITS = ['livre1', 'livre2', 'livre3', 'coussin'];
@@ -137,6 +137,74 @@ export const FABRIQUE_PLUS = {
   },
 
   /* salle de bain */
+  /** Douche : côté de la vitre, receveur et colonne au choix. */
+  douche(a, { l, p, h }, o) {
+    const vitre = o.vitre || 'gauche';
+    const [gx, dx, zd, zf] = [-l / 2, l / 2, -p / 2, p / 2];
+    const y = { plat: 0.03, sureleve: 0.13, caniveau: 0.006, lattes: 0.045 }[o.receveur] ?? 0.03;
+    if (o.receveur === 'caniveau') {
+      // le sol de la pièce continue ; on ne pose qu'une grille le long du mur
+      a.boite('inox', 0, y, zd + 0.1, l * 0.72, 0.004, 0.07);
+      rangee(round(l * 26), (i) => a.boite('noir', -l * 0.35 + (l * 0.7 * (i + 0.5)) / round(l * 26), y + 0.0035, zd + 0.1, 0.012, 0.001, 0.05));
+    } else if (o.receveur === 'lattes') {
+      a.boite('receveur', 0, 0, 0, l, 0.012, p);
+      const n = round(p / 0.062);
+      rangee(n, (i) => a.boite('bois', 0, 0.024, zd + 0.03 + ((p - 0.06) * (i + 0.5)) / n, l - 0.06, 0.021, ((p - 0.06) / n) * 0.8));
+      for (const x of [-0.36, 0, 0.36]) a.boite('bois', x * l, 0.012, 0, 0.04, 0.012, p - 0.08);
+    } else {
+      // receveur à rebord : cuvette légèrement creuse et bonde
+      const b = 0.045;
+      a.boite('receveur', 0, 0, 0, l, y - 0.012, p);
+      for (const s of deuxCotes) { a.boite('receveur', s * (l / 2 - b / 2), y - 0.012, 0, b, 0.012, p); a.boite('receveur', 0, y - 0.012, s * (p / 2 - b / 2), l - 2 * b, 0.012, b); }
+      if (o.receveur === 'sureleve') a.boite('noir', 0, y - 0.022, zf + 0.0005, l - 0.02, 0.003, 0.001);
+      a.cyl('inox', l * 0.3, y - 0.012, 0, 0.052, 0.052, 0.005, 26); a.cyl('noir', l * 0.3, y - 0.0068, 0, 0.034, 0.034, 0.0005, 20);
+    }
+    /* un pan de verre entre deux points, le long de x ou de z */
+    const pan = (x0, z0, x1, z1, libre = 0) => {
+      const [w, enX] = [max(Math.abs(x1 - x0), Math.abs(z1 - z0)), z0 === z1];
+      a.dans((x0 + x1) / 2, 0, (z0 + z1) / 2, enX ? 0 : PI / 2, () => {
+        const ht = h - y - 0.01;
+        if (o.style === 'cannelee') { const n = round(w / 0.03); a.boite('verre', 0, y, 0, w, ht, 0.006); rangee(n, (i) => a.cyl('verre', -w / 2 + (w * (i + 0.5)) / n, y, 0, 0.013, 0.013, ht, 7)); } else a.boite('verre', 0, y, 0, w, ht, 0.008);
+        a.boite('metal', 0, h - 0.02, 0, w, 0.02, 0.02);
+        a.boite('metal', 0, y, 0, w, 0.012, 0.02);
+        for (const s of deuxCotes) if (o.style === 'verriere' || s !== libre) a.boite('metal', s * (w / 2 - 0.008), y, 0, 0.016, ht, 0.02);
+        if (o.style === 'verriere') { for (const k of [0.27, 0.54, 0.8]) a.boite('metal', 0, y + ht * k, 0, w, 0.016, 0.018); const n = max(1, round(w / 0.45)); rangee(n - 1, (i) => a.boite('metal', -w / 2 + (w * (i + 1)) / n, y, 0, 0.016, ht, 0.018)); }
+      });
+    };
+    const lv = l * 0.62;
+    const f = zf - 0.02;
+    if (['gauche', 'angleg'].includes(vitre)) pan(gx, f, gx + lv, f, 1);
+    if (['droite', 'angled'].includes(vitre)) pan(dx - lv, f, dx, f, -1);
+    if (['cotegauche', 'angleg', 'cabineg'].includes(vitre)) pan(gx + 0.02, zd, gx + 0.02, f, vitre === 'cotegauche' ? -1 : 0);
+    if (['cotedroit', 'angled', 'cabined'].includes(vitre)) pan(dx - 0.02, zd, dx - 0.02, f, vitre === 'cotedroit' ? -1 : 0);
+    if (['ferme', 'cabineg', 'cabined'].includes(vitre)) {
+      // façade fixe et porte battante
+      const [w, s] = [min(0.78, l * 0.62), vitre === 'cabineg' ? 1 : -1];
+      if (l - w > 0.05) pan(s > 0 ? gx : gx + w, f, s > 0 ? dx - w : dx, f);
+      const x0 = s > 0 ? dx : gx;
+      const c = x0 - s * (w / 2);
+      a.mobile(s > 0 ? 'droite' : 'gauche', [x0, 0, f], () => {
+        a.boite('verre', c, y + 0.01, f, w - 0.012, h - y - 0.03, 0.008);
+        for (const k of [0.16, 0.84]) a.boite('metal', x0 - s * 0.03, y + (h - y) * k, f, 0.06, 0.05, 0.022);
+        a.boite('metal', x0 - s * (w - 0.06), 0.92, f + 0.035, 0.014, 0.28, 0.014);
+        for (const k of [0.94, 1.17]) a.boite('metal', x0 - s * (w - 0.06), k, f + 0.018, 0.012, 0.012, 0.036);
+      });
+    }
+    /* colonne de douche sur le mur choisi */
+    const colonne = () => {
+      const z = 0.05;
+      a.tige('robinet', [0, 1.0, z], [0, h - 0.12, z], 0.011);
+      a.tube('robinet', [[0, h - 0.14, z], [0, h - 0.05, z + 0.03], [0, h - 0.04, z + 0.2], [0, h - 0.07, z + 0.32]], 0.011, 14, 8);
+      a.cyl('robinet', 0, h - 0.1, z + 0.32, 0.12, 0.12, 0.012, 28);
+      a.cyl('robinet', 0, 1.0, z, 0.022, 0.022, 0.26, 14, false, 0, PI / 2);
+      a.tube('robinet', [[0.03, 1.12, z + 0.01], [0.16, 0.72, z + 0.05], [0.17, 1.2, z + 0.04], [0.03, 1.55, z + 0.05]], 0.007, 22, 6);
+      a.cyl('robinet', 0, 1.54, z + 0.055, 0.03, 0.045, 0.02, 16, false, 0.9);
+    };
+    const mur = o.colonne || 'fond';
+    if (mur === 'gauche') a.dans(gx, 0, zd + p * 0.45, PI / 2, colonne);
+    else if (mur === 'droite') a.dans(dx, 0, zd + p * 0.45, -PI / 2, colonne);
+    else a.dans(l < 1.1 ? 0 : (vitre === 'droite' ? dx - min(0.45, l * 0.35) : gx + min(0.45, l * 0.35)), 0, zd, 0, colonne);
+  },
   vasqueColonne(a, { l, p, h }) {
     const r = min(l, p) / 2;
     a.tour('ceramique', [[r * 0.8, 0], [r * 0.78, 0.02], [r * 0.62, 0.1], [r * 0.6, h * 0.62], [r * 0.74, h * 0.8], [r, h * 0.92], [r, h], [r * 0.9, h], [r * 0.78, h - 0.05], [r * 0.4, h - 0.12], [0, h - 0.125]], 0, 0, 0.02, 44);

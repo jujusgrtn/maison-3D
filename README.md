@@ -25,9 +25,13 @@ Les plans de la vraie maison sont dans un fichier à part, que ma sœur garde et
 
 - **Voir la maison** du dessus, en 3D ou en visite pièce par pièce, de jour ou le soir avec les lampes allumées.
 - **Modifier le plan :** taille des pièces, hauteur sous plafond, portes et fenêtres.
+- **Fermer les portes** d'un geste pour aménager une pièce, et choisir pour chacune son modèle, ses moulures, ses matières et son ouverture : battante, double, coulissante ou à galandage.
 - **Choisir les finitions** de chaque pièce : peinture, papier peint, lambris, carrelage, parquet, béton, moquette, plinthes, portes, poignées, robinetterie, façades, poignées de placard et plans de travail. Les fenêtres peuvent être à battants, coulissantes ou à galandage, et s'ouvrir d'un geste. Une porte, une fenêtre ou la cheminée se règlent aussi en les touchant. La taille des carreaux se règle au centimètre. Dix ambiances toutes prêtes servent de point de départ.
-- **Meubler** avec une sélection de plus de 400 modèles dans le style de ses inspirations, dont on peut changer la taille, la couleur et la matière. Ce ne sont pas des meubles de marque : on leur donne les dimensions de ceux repérés en magasin.
+- **Meubler** avec une sélection de plus de 480 modèles dans le style de ses inspirations, dont on peut changer la taille, la couleur et la matière. Ce ne sont pas des meubles de marque : on leur donne les dimensions de ceux repérés en magasin.
+- **Placer précisément :** chaque meuble se tourne à l'angle voulu et se pose au sol, sur un autre meuble ou à une hauteur choisie, comme un lave-linge sur un socle. Des modèles d'angle se calent dans les coins.
 - **Aménager les placards :** portes battantes, coulissantes ou pliantes, avec leur modèle, leur couleur et leurs poignées, et intérieurs au choix (penderie, étagères, tiroirs, chaussures). En visite, les portes des placards et des meubles s'ouvrent.
+- **Régler la douche** (côté de la vitre, receveur) et **habiller l'escalier** (marches, contremarches, garde-corps, rampe, tapis, éclairage).
+- **Équiper le garage** en atelier de bricolage : établis, panneaux à outils, rangements, machines, vélos, voiture.
 - **Changer l'ambiance le soir :** des projecteurs colorés éclairent vraiment le mur, avec l'ombre des plantes et des meubles. Couleurs, taille du cercle et inclinaison se règlent.
 - **Sélectionner facilement** chaque élément d'une pièce avec les calques : on peut aussi le masquer ou le bloquer.
 - **Transformer la cheminée :** forme de la hotte, pierre, parement, brique, béton, couleurs, et cadres posés sur la poutre ou accrochés à la hotte.
@@ -35,6 +39,7 @@ Les plans de la vraie maison sont dans un fichier à part, que ma sœur garde et
 - **Réorganiser une pièce :** une fois les meubles choisis, l'app propose plusieurs dispositions qui laissent les passages libres. On les essaie d'un doigt et on garde celle qu'on préfère.
 - **Voir à travers un mur :** en 3D ou en visite, un mur touché devient transparent quelques secondes.
 - **Garder une trace :** plusieurs versions, une image, la liste des éléments choisis et les surfaces de murs et de sols.
+- **Visiter en vidéo :** l'app parcourt la maison toute seule, et la visite peut être enregistrée dans un fichier vidéo.
 
 ## Comment s'en servir
 
@@ -74,17 +79,19 @@ assets/js/           le code
   plan.js, scene.js          murs, ouvertures, escalier
   finitions.js, matieres.js  revêtements et matières
   catalogue.js, meubles.js,
-  meubles-plus.js            modèles et fabrication des meubles
+  meubles-plus.js, meubles-angle.js,
+  meubles-atelier.js         modèles et fabrication des meubles
   projections.js             images des projecteurs d'ambiance
   agencement.js              recherche de dispositions
   vue.js                     caméras, gestes, visite
-  ui.js, panneau-*.js        interface (plan, finitions, meubles, calques, liste)
+  film.js                    parcours de la visite en vidéo
+  ui.js, panneau-*.js        interface (plan, portes, finitions, escalier, meubles, calques, film, liste)
   demo.js                    maison fictive
 assets/vendor/       Three.js
 assets/fonts/        police Bricolage Grotesque
 ```
 
-Les fichiers sont appelés avec un numéro de version (`?v=17`). Il change à chaque mise à jour du site, pour que le navigateur ne mélange pas anciens et nouveaux fichiers.
+Les fichiers sont appelés avec un numéro de version (`?v=18`). Il change à chaque mise à jour du site, pour que le navigateur ne mélange pas anciens et nouveaux fichiers.
 
 ## Crédits
 

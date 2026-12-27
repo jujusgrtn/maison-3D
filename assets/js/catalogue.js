@@ -1,12 +1,14 @@
 /* Catalogue : la liste des modèles, leurs dimensions et leurs matières de départ. */
-import { Atelier } from './atelier.js?v=17';
-import { FABRIQUE } from './meubles.js?v=17';
-import { FABRIQUE_PLUS } from './meubles-plus.js?v=17';
-import { estSpecial, matiere, special } from './matieres.js?v=17';
+import { Atelier } from './atelier.js?v=18';
+import { FABRIQUE } from './meubles.js?v=18';
+import { FABRIQUE_PLUS } from './meubles-plus.js?v=18';
+import { FABRIQUE_ANGLE } from './meubles-angle.js?v=18';
+import { FABRIQUE_ATELIER } from './meubles-atelier.js?v=18';
+import { estSpecial, matiere, special } from './matieres.js?v=18';
 
 export const RAYONS = [
   ['salon', 'Salon'], ['cuisine', 'Cuisine'], ['repas', 'Salle à manger'], ['chambre', 'Chambres'], ['bain', 'Salle de bain'],
-  ['bureau', 'Bureau'], ['entree', 'Entrée'], ['cellier', 'Cellier'], ['rangement', 'Rangements'], ['lumiere', 'Luminaires'],
+  ['bureau', 'Bureau'], ['entree', 'Entrée'], ['cellier', 'Cellier'], ['garage', 'Garage et atelier'], ['rangement', 'Rangements'], ['lumiere', 'Luminaires'],
   ['tapis', 'Tapis'], ['rideaux', 'Rideaux'], ['plante', 'Plantes'], ['deco', 'Déco']
 ];
 
@@ -213,10 +215,17 @@ vasque('vasque-posee-2', 'Deux vasques posées', { posee: true, n: 2, hm: 0.4 },
 m('lave-mains', 'Lave-mains', 'bain', 'Meuble vasque', 'laveMains', {}, [0.45, 0.25, 0.84], { facade: CHENE }, DOS);
 m('wc-suspendu', 'WC suspendu', 'bain', 'WC', 'wc', { suspendu: true }, [0.9, 0.7, 1.12], {}, DOSSUP);
 m('wc-pose', 'WC à poser', 'bain', 'WC', 'wc', {}, [0.38, 0.66, 0.8], { robinet: INOX }, DOS);
-const douche = (id, nom, o, dim, mat) => m(id, nom, 'bain', 'Douche', 'douche', o, dim, mat, DOS);
-douche('douche-italienne', 'Douche à l\u2019italienne', {}, [1.4, 0.9, 2], { receveur: TRAV });
-douche('douche-verriere', 'Douche verrière', { verriere: true }, [1.2, 0.9, 2], { metal: NOIR, robinet: NOIR });
-douche('douche-cabine', 'Cabine d\u2019angle', { cabine: true }, [0.9, 0.9, 2], { metal: INOX, robinet: INOX });
+/** Réglages propres à un modèle : clé → [nom, { choix: libellé }, choix de départ]. */
+const REGLAGES_DOUCHE = (vitre, style) => ({
+  vitre: ['Place de la vitre', { gauche: 'Devant, à gauche', droite: 'Devant, à droite', cotegauche: 'Sur le côté gauche', cotedroit: 'Sur le côté droit', angleg: 'Devant et côté gauche', angled: 'Devant et côté droit', ferme: 'Devant, avec une porte', cabineg: 'Porte devant, vitre à gauche', cabined: 'Porte devant, vitre à droite', aucune: 'Sans vitre' }, vitre],
+  receveur: ['Type de receveur', { plat: 'Extra-plat', sureleve: 'Surélevé', caniveau: 'Aucun : sol carrelé et caniveau', lattes: 'Caillebotis en bois' }, 'plat'],
+  style: ['Style de vitre', { lisse: 'Transparente', cannelee: 'Cannelée', verriere: 'Verrière' }, style],
+  colonne: ['Colonne de douche', { fond: 'Mur du fond', gauche: 'Mur de gauche', droite: 'Mur de droite' }, 'fond']
+});
+const douche = (id, nom, vitre, style, dim, mat) => m(id, nom, 'bain', 'Douche', 'douche', {}, dim, mat, { ...DOS, sansOmbre: true, reglages: REGLAGES_DOUCHE(vitre, style) });
+douche('douche-italienne', 'Douche à l\u2019italienne', 'gauche', 'lisse', [1.4, 0.9, 2], { receveur: TRAV });
+douche('douche-verriere', 'Douche verrière', 'gauche', 'verriere', [1.2, 0.9, 2], { metal: NOIR, robinet: NOIR });
+douche('douche-cabine', 'Cabine d\u2019angle', 'cabined', 'lisse', [0.9, 0.9, 2], { metal: INOX, robinet: INOX });
 m('baignoire-ilot', 'Baignoire îlot', 'bain', 'Baignoire', 'baignoire', { ilot: true }, [1.65, 0.75, 0.58]);
 m('baignoire', 'Baignoire encastrée', 'bain', 'Baignoire', 'baignoire', {}, [1.7, 0.75, 0.56], { tablier: { m: 'zellige', c: '#f7f3ec' } }, DOS);
 m('seche-serviettes', 'Sèche-serviettes', 'bain', 'Accessoire', 'secheServiette', {}, [0.5, 0.1, 1.2], { metal: { m: 'metal', c: '#f3f3f0' } }, MUR(0.6));
@@ -571,7 +580,93 @@ proj('projecteur-rond', 'Projecteur rond en laiton', { style: 'rond' }, [0.16, 0
 proj('projecteur-lagon', 'Projecteur aurore', { style: 'rond', motif: 'aurore' }, [0.16, 0.12, 0.18], { structure: L('#f7f3ec'), metal: INOX, ...lueurs('#22c7e8', '#8f6bff', '#3b4dff') });
 proj('projecteur-etoiles', 'Veilleuse ciel étoilé', { style: 'dome', motif: 'etoiles' }, [0.15, 0.15, 0.13], { structure: L('#f7f3ec'), ...lueurs('#3b4dff', '#8f6bff', '#ffffff') });
 proj('projecteur-pied', 'Lampadaire coucher de soleil', { style: 'pied' }, [0.26, 0.26, 1.3], lueurs('#ffc42e', '#ff7a2f', '#ff2f8e'), {});
+
+/* meubles d'angle : le dos et le côté gauche vont contre les murs */
+const ANGLE = { adosse: true, coin: true, angle: true };
+const ANGLESUP = { ...ANGLE, support: true };
+const ang = (id, nom, rayon, type, fn, o, dim, mat = {}, extra = ANGLE) => m(id, nom, rayon, type, fn, o, dim, { livre3: VERT, ...mat }, extra);
+ang('etagere-angle', 'Étagère d\u2019angle arrondie', 'salon', 'Étagère', 'quartRond', { n: 5 }, [0.42, 0.42, 1.8], { pot: TERRE });
+ang('etagere-angle-laiton', 'Étagère d\u2019angle en laiton', 'salon', 'Étagère', 'quartRond', { n: 4, metal: true, k: 1 }, [0.45, 0.45, 1.5], { bois: NOYER, pot: TERRE });
+ang('tablettes-angle', 'Trois tablettes d\u2019angle', 'salon', 'Étagère', 'quartRond', { n: 3, mural: true }, [0.36, 0.36, 0.85], { pot: TERRE }, { ...ANGLE, depart: 1.05 });
+ang('bibliotheque-angle', 'Bibliothèque d\u2019angle', 'salon', 'Bibliothèque', 'bibliothequeAngle', {}, [1.5, 1.1, 2], { pot: TERRE, fibre: ROTIN });
+ang('tv-angle', 'Meuble TV d\u2019angle', 'salon', 'Meuble TV', 'panCoupe', { hp: 0.1, assise: 'pieds', tiroirs: 1, q: 0.36, niche: 0.42, facade: 'cannele' }, [1.05, 1.05, 0.5], { pied: LAITON, pot: TERRE }, ANGLESUP);
+ang('buffet-angle', 'Buffet d\u2019angle', 'repas', 'Buffet', 'panCoupe', { facade: 'cannele', dedans: 'vaisselle' }, [0.85, 0.85, 0.88], { pot: { m: 'ceramique', c: '#f1ebe0' } }, ANGLESUP);
+ang('vitrine-angle', 'Vitrine d\u2019angle', 'repas', 'Vaisselier', 'panCoupe', { vitre: true, dedans: 'vaisselle', tablettes: 4 }, [0.7, 0.7, 1.95], { pot: { m: 'ceramique', c: '#f1ebe0' } });
+ang('banquette-angle', 'Banquette d\u2019angle', 'repas', 'Banc', 'banquetteAngle', {}, [1.9, 1.4, 0.86], { facade: CHENE, tissu: T('#dccbb2', 'boucle'), plaid: T('#8f7b68') });
+ang('armoire-angle', 'Armoire d\u2019angle', 'chambre', 'Armoire', 'panCoupe', { dressing: true, q: 0.55 }, [1.05, 1.05, 2.05], { facade: L('#e3d9ca'), coussin: T('#dccbb2') });
+ang('dressing-angle', 'Dressing d\u2019angle ouvert', 'chambre', 'Dressing', 'dressingAngle', { led: true }, [1.9, 1.5, 2.05], { facade: CHENE, coussin: T('#dccbb2') });
+ang('dressing-angle-vide', 'Dressing d\u2019angle, vide', 'chambre', 'Dressing', 'dressingAngle', { vide: true }, [1.9, 1.5, 2.05], { facade: CHENE });
+ang('commode-angle', 'Commode d\u2019angle', 'chambre', 'Commode', 'panCoupe', { tiroirs: 3, assise: 'pieds', hp: 0.12, dedans: 'linge' }, [0.8, 0.8, 0.85], { facade: L('#b9bd9b') }, ANGLESUP);
+ang('vasque-angle', 'Meuble vasque d\u2019angle', 'bain', 'Meuble vasque', 'vasqueAngle', {}, [0.68, 0.68, 0.86], { facade: CHENE, plan: TRAV });
+ang('vasque-angle-suspendue', 'Vasque d\u2019angle suspendue', 'bain', 'Meuble vasque', 'vasqueAngle', { suspendu: true, facade: 'lisse' }, [0.6, 0.6, 0.86], { facade: TAUPE, plan: TRAV });
+ang('lave-mains-angle', 'Lave-mains d\u2019angle', 'bain', 'Lave-mains', 'laveMainsAngle', {}, [0.4, 0.4, 0.88], { plan: TRAV });
+ang('baignoire-angle', 'Baignoire d\u2019angle', 'bain', 'Baignoire', 'baignoireAngle', {}, [1.4, 1.4, 0.58], { tablier: TRAV, livre2: AMBRE });
+ang('colonne-angle', 'Colonne d\u2019angle', 'bain', 'Rangement', 'panCoupe', { dedans: 'linge', tablettes: 4, niche: 0.24, q: 0.5 }, [0.42, 0.42, 1.75], { facade: CHENE, coussin: T('#fbf8f2'), pot: TERRE });
+ang('bureau-coin', 'Petit bureau d\u2019angle', 'bureau', 'Bureau', 'bureauPan', {}, [0.95, 0.95, 0.75], { structure: NOIR, facade: CHENE }, ANGLESUP);
+ang('entree-angle', 'Meuble d\u2019entrée d\u2019angle', 'entree', 'Console', 'panCoupe', { q: 0.5, dedans: 'divers', facade: 'cannage' }, [0.6, 0.6, 0.86], { pot: TERRE }, ANGLESUP);
+ang('etagere-cellier-angle', 'Étagères de cellier d\u2019angle', 'cellier', 'Étagère', 'bibliothequeAngle', { bocaux: true }, [1.35, 1.1, 1.95], { fibre: ROTIN });
+ang('armoire-cellier-angle', 'Placard de cellier d\u2019angle', 'cellier', 'Armoire', 'panCoupe', { dedans: 'epicerie', tablettes: 5 }, [0.8, 0.8, 1.95], { facade: L('#e3d9ca') });
+ang('haut-angle', 'Meuble haut d\u2019angle', 'cuisine', 'Meuble haut', 'panCoupe', { assise: 'suspendu', bois: 'caisson', dedans: 'vaisselle', q: 0.58, tablettes: 1 }, [0.64, 0.64, 0.72], {}, { ...ANGLE, cuisine: true, depart: 1.45 });
+ang('bas-angle-pan', 'Bas d\u2019angle à pan coupé', 'cuisine', 'Meuble bas', 'panCoupe', { bois: 'caisson', plan: 'plan', socle: 'facade', hp: 0.1, dedans: 'vaisselle', q: 0.64 }, [0.92, 0.92, 0.9], {}, { ...ANGLESUP, cuisine: true });
+
+/* pour surélever une machine ou un meuble */
+const SOCLE = { ...DOSSUP };
+cel('socle-tiroir', 'Socle à tiroir pour machine', 'Socle', 'socleMachine', {}, [0.64, 0.62, 0.36], { facade: L('#e3d9ca'), plan: CHENE }, SOCLE);
+cel('socle-niche', 'Socle à panier pour machine', 'Socle', 'socleMachine', { niche: true }, [0.64, 0.62, 0.45], { facade: L('#e3d9ca'), plan: CHENE, fibre: ROTIN }, SOCLE);
+cel('socle-double', 'Meuble surélevé pour deux machines', 'Socle', 'socleMachine', {}, [1.3, 0.64, 0.42], { facade: CHENE, plan: TRAV }, SOCLE);
+cel('estrade', 'Estrade à habiller', 'Socle', 'estrade', {}, [1, 0.8, 0.2], { mural: { m: 'zellige', c: '#f7f3ec' }, plan: CHENE }, SUP);
+
+/* garage et atelier */
+const ROUGE = L('#b5402c');
+const PETROLE = L('#2f5a63');
+const atl = (id, nom, type, fn, o, dim, mat = {}, extra = {}) => m(id, nom, 'garage', type, fn, o, dim, { livre2: L('#efe6d8'), livre3: VERT, accent: ROUGE, fruit1: L('#e08a2e'), fruit2: L('#d6b43c'), noir: L('#26282a'), ...mat }, extra);
+atl('etabli', 'Établi en bois avec étau', 'Établi', 'etabli', { caisson: true }, [1.8, 0.65, 0.9], { facade: L('#e3d9ca'), plateau: CHENE, structure: CLAIR, bois: CLAIR }, DOSSUP);
+atl('etabli-complet', 'Coin bricolage complet', 'Établi', 'etabliComplet', { caisson: true }, [1.9, 0.65, 1.95], { facade: PETROLE, plateau: NOYER, structure: NOIR, assise: L('#e3d9ca') }, DOS);
+atl('etabli-metal', 'Établi métal et chêne', 'Établi', 'etabli', { garni: false }, [1.5, 0.6, 0.88], { structure: NOIR, plateau: CHENE }, DOSSUP);
+atl('etabli-rabattable', 'Établi mural rabattable', 'Établi', 'etabliRabat', {}, [1.2, 0.55, 0.55], { metal: NOIR }, MUR(0.38, { support: true }));
+atl('treteaux', 'Table sur tréteaux', 'Établi', 'treteaux', {}, [1.8, 0.75, 0.8], { bois: CLAIR }, SUP);
+atl('panneau-outils', 'Panneau à outils garni', 'Outils', 'panneauOutils', {}, [1.4, 0.14, 0.95], { assise: CLAIR }, MUR(1));
+atl('panneau-outils-sauge', 'Petit panneau à outils', 'Outils', 'panneauOutils', {}, [0.9, 0.14, 0.62], { assise: L('#b9bd9b'), accent: PETROLE }, MUR(1.1));
+atl('servante', 'Servante à tiroirs', 'Outils', 'servante', {}, [0.68, 0.46, 0.98], {}, SUP);
+atl('servante-petrole', 'Servante bleu pétrole', 'Outils', 'servante', { n: 5 }, [0.62, 0.44, 0.88], { accent: PETROLE }, SUP);
+atl('caisse-outils', 'Caisse à outils', 'Outils', 'caisseOutils', {}, [0.46, 0.24, 0.26], {}, SUR);
+atl('perceuse-colonne', 'Perceuse à colonne', 'Machine', 'perceuseColonne', {}, [0.32, 0.46, 0.85], { accent: PETROLE }, SUR);
+atl('scie-table', 'Scie sur table', 'Machine', 'scieTable', {}, [0.75, 0.68, 0.88], { structure: NOIR });
+atl('scie-onglet', 'Scie à onglet', 'Machine', 'scieOnglet', {}, [0.56, 0.5, 0.48], {}, SUR);
+atl('compresseur', 'Compresseur', 'Machine', 'compresseur', {}, [0.72, 0.34, 0.66]);
+atl('aspirateur-atelier', 'Aspirateur d\u2019atelier', 'Machine', 'aspirateurAtelier', {}, [0.46, 0.46, 0.6], { accent: L('#e0a72e') });
+atl('etagere-lourde', 'Étagère d\u2019atelier garnie', 'Rangement', 'etagereLourde', {}, [1.2, 0.45, 1.85], { metal: NOIR, accent: NOIR, bois: CLAIR }, DOS);
+atl('etagere-lourde-vide', 'Étagère d\u2019atelier vide', 'Rangement', 'etagereLourde', { vide: true }, [1.2, 0.45, 1.85], { metal: INOX, accent: INOX, bois: CLAIR }, DOS);
+atl('armoire-atelier', 'Armoire métallique', 'Rangement', 'armoireOutils', {}, [0.9, 0.42, 1.8], { accent: PETROLE, facade: PETROLE }, DOS);
+atl('armoire-atelier-murale', 'Petite armoire murale', 'Rangement', 'armoireOutils', {}, [0.7, 0.28, 0.62], { accent: ROUGE, facade: ROUGE }, MUR(1.25));
+atl('bacs-vis', 'Mur de bacs à visserie', 'Rangement', 'bacsVis', {}, [0.9, 0.2, 0.75], { metal: { m: 'metal', c: '#f3f3f0' } }, MUR(1));
+atl('casier-vis', 'Casier à petites pièces', 'Rangement', 'casierVis', {}, [0.4, 0.16, 0.42], { accent: PETROLE }, SUR);
+atl('coffre-garage', 'Coffre de rangement', 'Rangement', 'coffreRangement', {}, [0.8, 0.45, 0.5], { accent: L('#7d8a6a') }, SUP);
+atl('rack-bois', 'Range-planches mural', 'Rangement', 'rackBois', {}, [2, 0.32, 0.9], { metal: NOIR, bois: CLAIR, plateau: NOYER }, MUR(0.9));
+atl('jardinage', 'Outils de jardin au mur', 'Rangement', 'jardinage', {}, [1, 0.16, 1.55], { accent: PETROLE, fibre: { m: 'jute', c: '#c9a15f' } }, MUR(0.12));
+atl('tabouret-atelier', 'Tabouret d\u2019atelier', 'Siège', 'tabouretAtelier', {}, [0.5, 0.5, 0.62], {});
+atl('neon-atelier', 'Réglette d\u2019atelier', 'Éclairage', 'neon', {}, [1.25, 0.1, 0.07], {}, PLAF);
+atl('projecteur-chantier', 'Projecteur de chantier', 'Éclairage', 'baladeuse', {}, [0.34, 0.3, 0.42], { accent: L('#e0a72e') }, SUR);
+atl('peinture', 'Pots de peinture et rouleau', 'Accessoire', 'peinture', {}, [0.52, 0.46, 0.34], { fibre: { m: 'jute', c: '#c9a15f' } });
+atl('echelle-alu', 'Échelle appuyée', 'Accessoire', 'echelle', {}, [0.42, 0.55, 2.05], { metal: INOX }, DOS);
+atl('diable', 'Diable de transport', 'Accessoire', 'diable', {}, [0.5, 0.45, 1.15], { accent: L('#e0a72e') });
+atl('jerricans', 'Jerricans', 'Accessoire', 'jerrican', {}, [0.52, 0.18, 0.42], { accent: VERT });
+atl('extincteur', 'Extincteur', 'Accessoire', 'extincteur', {}, [0.24, 0.2, 0.5], {}, MUR(0.9));
+atl('borne', 'Borne de recharge', 'Accessoire', 'borne', {}, [0.26, 0.2, 0.6], { lumiere: { m: 'lumiere', c: '#bfe8c6' } }, MUR(0.85));
+atl('tapis-atelier', 'Dalles de sol d\u2019atelier', 'Accessoire', 'tapisAtelier', {}, [2.4, 1.6, 0.012], { tapis: L('#6d6f6c'), motif: L('#b9b5ae') }, { tapis: true });
+atl('velo', 'Vélo', 'Véhicule', 'velo', {}, [1.75, 0.6, 0.98], { accent: PETROLE });
+atl('velo-mural', 'Vélo au mur', 'Véhicule', 'veloMural', {}, [1.75, 0.64, 0.98], { accent: L('#c06a40') }, MUR(0.75));
+atl('velos-mural', 'Deux vélos au mur', 'Véhicule', 'veloMural', { n: 2 }, [1.75, 0.64, 2], { accent: VERT }, MUR(0.05));
+atl('scooter', 'Scooter', 'Véhicule', 'moto', {}, [0.68, 1.85, 1.15], { accent: L('#e9dcc6'), cuir2: { m: 'cuir', c: '#a5653a' } });
+atl('voiture', 'Petite voiture', 'Véhicule', 'voiture', {}, [1.75, 3.75, 1.48], { carrosserie: L('#a9b7ae'), vitro: { m: 'verrelaque', c: '#17191b' } });
+atl('pneus', 'Pile de pneus', 'Véhicule', 'pneus', {}, [0.62, 0.62, 0.84]);
+atl('pneus-mural', 'Pneus sur support mural', 'Véhicule', 'pneus', { mural: true }, [0.92, 0.62, 0.62], { metal: NOIR }, MUR(1.35));
+atl('tondeuse', 'Tondeuse', 'Jardin', 'tondeuse', {}, [0.5, 1.25, 0.98], { accent: VERT, fibre: T('#3a3b3b') });
 LISTE.slice(dejaLa).forEach((x) => { x.nouveau = true; });
+
+for (const x of LISTE) if (/^(canape-angle|bureau-angle|bas-angle|douche-cabine)/.test(x.id)) x.angle = true;
+// l'ombre rectangulaire tomberait dans le creux des meubles en équerre
+for (const x of LISTE) if (x.angle) x.sansOmbre = true;
 
 export const CATALOGUE = LISTE;
 const INDEX = new Map(LISTE.map((x) => [x.id, x]));
@@ -590,15 +685,19 @@ export function choixPartie(mod, partie, mat = {}, finitions = null) {
 /** Construit un meuble. Renvoie { groupe, lampes, parties, mobiles }.
     « ouverture » donne le degré d'ouverture de chaque porte ou tiroir, de 0 à 1. */
 const GENRES = { Vaisselier: 'vaisselle', Buffet: 'vaisselle', Commode: 'linge', Chevet: 'divers', Armoire: 'linge' };
-export function fabriquer(mod, dim, mat, finitions, ouverture = null, halo = null) {
+/** Réglages retenus pour un meuble : ses choix, sinon ceux du modèle. */
+export function reglagesDe(mod, opt = {}) {
+  return Object.fromEntries(Object.entries(mod.reglages || {}).map(([k, [, choix, depart]]) => [k, opt && Object.hasOwn(choix, opt[k]) ? opt[k] : depart]));
+}
+export function fabriquer(mod, dim, mat, finitions, ouverture = null, halo = null, opt = null) {
   const a = new Atelier();
   if (ouverture) a.ouverture = ouverture;
-  const options = { ...mod.o };
+  const options = { ...mod.o, ...reglagesDe(mod, opt) };
   if (mod.fn === 'meuble') options.dedans = GENRES[mod.type] || (mod.rayon === 'bain' || mod.rayon === 'chambre' ? 'linge' : 'divers');
   if (mod.cuisine && finitions && finitions.styleFacade) options.facade = finitions.styleFacade;
   if (mod.cuisine && finitions && finitions.poigneeCuisine) options.poi = finitions.poigneeCuisine;
   if (halo) options.halo = halo;
-  (FABRIQUE[mod.fn] || FABRIQUE_PLUS[mod.fn])(a, { l: dim[0], p: dim[1], h: dim[2] }, options);
+  (FABRIQUE[mod.fn] || FABRIQUE_PLUS[mod.fn] || FABRIQUE_ANGLE[mod.fn] || FABRIQUE_ATELIER[mod.fn])(a, { l: dim[0], p: dim[1], h: dim[2] }, options);
   const parties = Object.keys(PARTIES).filter((k) => a.lots.has(k)).sort((x, y) => DETAILS.has(x) - DETAILS.has(y));
   const groupe = a.finir((lot) => (estSpecial(lot) ? special(lot) : matiere(choixPartie(mod, lot, mat, finitions))));
   const teinte = mat.lumiere ? mat.lumiere.c : null;

@@ -4,10 +4,10 @@
 import * as THREE from '../vendor/three/three.min.js';
 import {
   COTES, DALLE, DEMI, FACADE, brut, elevation, horizontal, ligne, foyer, murs, net, percer, resoudre, tremies, volee
-} from './plan.js?v=17';
-import { fusionner, geoBoite } from './atelier.js?v=17';
-import { matiere, revetement } from './matieres.js?v=17';
-import { finiOuverture, finitions, finiCheminee, nbVantaux } from './finitions.js?v=17';
+} from './plan.js?v=18';
+import { fusionner, geoBoite } from './atelier.js?v=18';
+import { matiere, revetement } from './matieres.js?v=18';
+import { finiEscalier, finiOuverture, finitions, finiCheminee, nbVantaux } from './finitions.js?v=18';
 
 /* ---------- matières ---------- */
 function textureSol() {
@@ -38,8 +38,6 @@ const M = {
   socle: mat('#b9c2bf'),
   menuiserie: mat('#ffffff'),
   metal: mat('#9aa09e'),
-  bois: mat('#8a5836'),
-  boisclair: mat('#a26a42'),
   noir: mat('#1d1f1f'),
   vitre: new THREE.MeshBasicMaterial({ color: '#cfe4ea', transparent: true, opacity: 0.28, depthWrite: false }),
   encre: new THREE.MeshBasicMaterial({ color: '#16302d' }),
@@ -220,8 +218,15 @@ function poignee(groupe, horiz, a, h, d, s, style, m, sens = 1) {
   b(Math.min(a - sens * 0.009, a + sens * 0.12), Math.max(a - sens * 0.009, a + sens * 0.12), h - 0.009, h + 0.009, 0.042, 0.058);
 }
 
+const teinter = (c, k) => `#${[1, 3, 5].map((i) => Math.round(Math.min(255, Number.parseInt(c.slice(i, i + 2), 16) * k)).toString(16).padStart(2, '0')).join('')}`;
+/** Matières d'une porte : cadre, panneaux, et leurs creux plus sombres qui donnent le relief. */
+function matieresPorte(fini) {
+  const pn = fini.pn || fini.m;
+  const ton = (v, k) => matiere({ m: v.m, c: teinter(v.c, k) });
+  return { m: matiere(fini.m), mp: matiere(pn), ombre: ton(fini.m, 0.74), clair: ton(fini.m, 0.9), creux: ton(pn, 0.68) };
+}
 /** Vantail plein ou décoré, dessiné dans le repère du mur entre a0 et a1. */
-function vantail(g, horiz, a0, a1, h0, h1, d, ep, modele, m) {
+function vantail(g, horiz, a0, a1, h0, h1, d, ep, modele, { m, mp, ombre, clair, creux }) {
   const b = (x0, x1, y0, y1, e = ep, mt = m) => boiteMur(g, mt, horiz, x0, x1, y0, y1, d - e / 2, d + e / 2);
   const l = a1 - a0;
   const H = h1 - h0;
@@ -232,31 +237,94 @@ function vantail(g, horiz, a0, a1, h0, h1, d, ep, modele, m) {
     b(a0 + q, a1 - q, h1 - q, h1);
     b(a0 + q, a1 - q, h0, h0 + bas);
   };
+  /* Panneau en creux : baguette tout autour, puis plate-bande. */
+  const panneau = (y0, y1) => {
+    const [x0, x1] = [a0 + q, a1 - q];
+    b(x0, x1, y0, y1, ep * 0.5, mp);
+    const w = Math.min(0.014, l * 0.035);
+    for (const [u0, u1, v0, v1, mt] of [[x0, x0 + w, y0, y1, ombre], [x1 - w, x1, y0, y1, clair], [x0 + w, x1 - w, y0, y0 + w, clair], [x0 + w, x1 - w, y1 - w, y1, ombre]]) b(u0, u1, v0, v1, ep * 0.8, mt);
+    const r = w + Math.min(0.03, l * 0.05);
+    if (x1 - x0 > 2 * r + 0.03 && y1 - y0 > 2 * r + 0.03) {
+      b(x0 + r, x1 - r, y0 + r, y1 - r, ep * 0.66, creux);
+      b(x0 + r + 0.006, x1 - r - 0.006, y0 + r + 0.006, y1 - r - 0.006, ep * 0.72, mp);
+    }
+  };
   if (modele === 'panneaux') {
-    b(a0, a1, h0, h1, ep * 0.6);
     cadreV();
     const m0 = h0 + H * 0.42;
     b(a0 + q, a1 - q, m0, m0 + q);
-    for (const [y0, y1] of [[h0 + 0.16, m0], [m0 + q, h1 - q]]) b(a0 + q + 0.035, a1 - q - 0.035, y0 + 0.035, y1 - 0.035, ep * 0.86);
+    panneau(h0 + 0.16, m0);
+    panneau(m0 + q, h1 - q);
+  } else if (modele === 'cadre') {
+    cadreV(q);
+    panneau(h0 + q, h1 - q);
+  } else if (modele === 'haussmann') {
+    cadreV(0.14);
+    const [m0, m1] = [h0 + H * 0.36, h0 + H * 0.5];
+    b(a0 + q, a1 - q, m0, m0 + q * 0.8);
+    b(a0 + q, a1 - q, m1, m1 + q * 0.8);
+    panneau(h0 + 0.14, m0);
+    panneau(m0 + q * 0.8, m1);
+    panneau(m1 + q * 0.8, h1 - q);
+  } else if (modele === 'campagne') {
+    // panneau du haut cintré : une traverse découpée en arc
+    cadreV();
+    const m0 = h0 + H * 0.4;
+    b(a0 + q, a1 - q, m0, m0 + q);
+    panneau(h0 + 0.16, m0);
+    panneau(m0 + q, h1 - q);
+    const [x0, x1] = [a0 + q, a1 - q];
+    const f = Math.min(0.16, (x1 - x0) * 0.34);
+    const n = 16;
+    for (let i = 0; i < n; i += 1) {
+      const u = ((i + 0.5) / n) * 2 - 1;
+      b(x0 + ((x1 - x0) * i) / n, x0 + ((x1 - x0) * (i + 1)) / n, h1 - q - f * (1 - Math.sqrt(1 - u * u)), h1 - q + 0.002, ep * 0.98);
+      b(x0 + ((x1 - x0) * i) / n, x0 + ((x1 - x0) * (i + 1)) / n, h1 - q - f * (1 - Math.sqrt(1 - u * u)) - 0.012, h1 - q, ep * 0.9, ombre);
+    }
+  } else if (modele === 'cannelee') {
+    // demi-rondins serrés, comme les façades cannelées
+    b(a0, a1, h0, h1, ep * 0.6, creux);
+    const n = Math.max(6, Math.round(l / 0.036));
+    const w = l / n;
+    for (let i = 0; i < n; i += 1) {
+      const c = new THREE.CylinderGeometry(w * 0.42, w * 0.42, H, 10, 1);
+      const o = new THREE.Mesh(c, mp);
+      const a = a0 + w * (i + 0.5);
+      if (horiz) { o.scale.z = (ep * 0.5) / (w * 0.42); o.position.set(a, (h0 + h1) / 2, d); } else { o.scale.x = (ep * 0.5) / (w * 0.42); o.position.set(d, (h0 + h1) / 2, a); }
+      g.add(o);
+    }
+  } else if (modele === 'grange') {
+    const n = Math.max(3, Math.round(l / 0.14));
+    b(a0, a1, h0, h1, ep * 0.5, creux);
+    for (let i = 0; i < n; i += 1) b(a0 + (l * i) / n + 0.002, a0 + (l * (i + 1)) / n - 0.004, h0, h1, ep * 0.6, mp);
+    for (const y of [h0 + 0.12, h0 + H * 0.5 - 0.055, h1 - 0.23]) b(a0, a1, y, y + 0.11);
+    // écharpes en biais entre les traverses
+    for (const [y0, y1] of [[h0 + 0.23, h0 + H * 0.5 - 0.055], [h0 + H * 0.5 + 0.055, h1 - 0.23]]) {
+      const [lg, ht] = [l - 0.04, y1 - y0 - 0.02];
+      const o = new THREE.Mesh(geoBoite(horiz ? 0.1 : ep * 0.94, Math.hypot(lg, ht) - 0.09, horiz ? ep * 0.94 : 0.1), m);
+      const an = Math.atan2(lg - 0.05, ht);
+      if (horiz) { o.rotation.z = -an; o.position.set((a0 + a1) / 2, (y0 + y1) / 2, d); } else { o.rotation.x = an; o.position.set(d, (y0 + y1) / 2, (a0 + a1) / 2); }
+      g.add(o);
+    }
   } else if (modele === 'vitree' || modele === 'verriere') {
     const plein = modele === 'vitree';
     cadreV(plein ? 0.14 : 0.09);
     const y0 = plein ? h0 + H * 0.36 : h0 + 0.09;
-    if (plein) { b(a0 + q, a1 - q, h0 + 0.14, y0, ep * 0.6); b(a0 + q, a1 - q, y0 - 0.05, y0 + 0.03); }
+    if (plein) { panneau(h0 + 0.14, y0 - 0.05); b(a0 + q, a1 - q, y0 - 0.05, y0 + 0.03); }
     b(a0 + q, a1 - q, y0, h1 - q, 0.006, M.vitre);
     b((a0 + a1) / 2 - 0.011, (a0 + a1) / 2 + 0.011, y0, h1 - q, ep * 0.8);
-    const n = plein ? 4 : 4;
+    const n = 4;
     for (let i = 1; i < n; i += 1) { const y = y0 + ((h1 - q - y0) * i) / n; b(a0 + q, a1 - q, y - 0.011, y + 0.011, ep * 0.8); }
   } else if (modele === 'cannage') {
     cadreV();
     const m0 = h0 + H * 0.4;
     b(a0 + q, a1 - q, m0, m0 + q);
-    b(a0 + q, a1 - q, h0 + 0.16, m0, ep * 0.6);
+    panneau(h0 + 0.16, m0);
     b(a0 + q, a1 - q, m0 + q, h1 - q, ep * 0.35, matiere({ m: 'cannage', c: '#d3b283' }));
   } else if (modele === 'lames') {
     const n = Math.max(3, Math.round(l / 0.1));
-    b(a0, a1, h0, h1, ep * 0.6);
-    for (let i = 0; i < n; i += 1) b(a0 + (l * i) / n + 0.003, a0 + (l * (i + 1)) / n - 0.003, h0, h1);
+    b(a0, a1, h0, h1, ep * 0.6, creux);
+    for (let i = 0; i < n; i += 1) b(a0 + (l * i) / n + 0.003, a0 + (l * (i + 1)) / n - 0.004, h0, h1, ep, mp);
   } else if (modele === 'miroir') {
     b(a0, a1, h0, h1, ep * 0.8);
     for (const k of [-1, 1]) boiteMur(g, matiere({ m: 'miroir', c: '#dfe7e8' }), horiz, a0 + 0.022, a1 - 0.022, h0 + 0.022, h1 - 0.022, d + k * ep * 0.42 - 0.002, d + k * ep * 0.42 + 0.002);
@@ -264,18 +332,18 @@ function vantail(g, horiz, a0, a1, h0, h1, d, ep, modele, m) {
     cadreV(0.09);
     b(a0 + q, a1 - q, h0 + H * 0.47, h0 + H * 0.47 + 0.07);
     const n = Math.round((H - 0.2) / 0.045);
-    b(a0 + q, a1 - q, h0 + 0.09, h1 - q, ep * 0.2);
-    for (let i = 0; i < n; i += 1) { const y = h0 + 0.095 + ((H - 0.1 - q) * i) / n; b(a0 + q, a1 - q, y, y + 0.024, ep * 0.72); }
+    b(a0 + q, a1 - q, h0 + 0.09, h1 - q, ep * 0.2, creux);
+    for (let i = 0; i < n; i += 1) { const y = h0 + 0.095 + ((H - 0.1 - q) * i) / n; b(a0 + q, a1 - q, y, y + 0.024, ep * 0.72, mp); }
   } else b(a0, a1, h0, h1);
 }
 /** Portes de placard. Chaque vantail est un groupe à part, que la visite fait bouger. */
 function portesPlacard(t, e, groupe, niveau) {
   const o = t.ouverture;
   const fini = finiOuverture(o);
-  const [m, pm] = [matiere(fini.m), matiere(fini.pm)];
+  const [mats, pm] = [matieresPorte(fini), matiere(fini.pm)];
   const h = t.horiz;
   const cadreFixe = new THREE.Group();
-  cadre(cadreFixe, t, e, M.menuiserie, t.c - 0.065, t.c + 0.065, 0.045);
+  cadre(cadreFixe, t, e, fini.cm ? matiere(fini.cm) : M.menuiserie, t.c - 0.065, t.c + 0.065, 0.045);
   const systeme = o.systeme || 'battant';
   const [a0, a1] = [t.a0 + 0.045, t.a1 - 0.045];
   const n = nbVantaux(o, t.a1 - t.a0);
@@ -287,7 +355,7 @@ function portesPlacard(t, e, groupe, niveau) {
   /* Un vantail dessiné de 0 à s × l, charnières en 0 ; poignée au bout libre. */
   const feuille = (s, large, avecPoignee = true, libre = 0.045) => {
     const g = new THREE.Group();
-    vantail(g, true, Math.min(0, s * large) + 0.002, Math.max(0, s * large) - 0.002, 0.02, haut, 0, 0.024, fini.modele, m);
+    vantail(g, true, Math.min(0, s * large) + 0.002, Math.max(0, s * large) - 0.002, 0.02, haut, 0, 0.024, fini.modele, mats);
     const x = s * (large - libre);
     const barre = (h0, h1, q = 0.007, p = 0.03) => { boiteMur(g, pm, true, x - q, x + q, h0, h1, face * p, face * (p + 0.012)); for (const y of [h0 + 0.02, h1 - 0.03]) boiteMur(g, pm, true, x - q * 0.7, x + q * 0.7, y, y + 0.01, face * 0.01, face * p); };
     if (avecPoignee && fini.poignee !== 'aucune') {
@@ -343,31 +411,58 @@ function cadre(groupe, t, e, matiere, d0, d1, k = 0.05) {
   if (t.allege > 0) boiteMur(groupe, matiere, t.horiz, t.a0, t.a1, y0, y0 + k, d0, d1);
 }
 
-function porteBattante(t, e) {
-  const g = new THREE.Group();
-  const fini = finiOuverture(t.ouverture);
-  const m = matiere(fini.m);
-  cadre(g, t, e, fini.modele === 'verriere' ? m : M.menuiserie, t.c - 0.065, t.c + 0.065, 0.035);
-  const largeur = t.a1 - t.a0 - 0.08;
+/** Porte entre deux pièces : battante, double, coulissante ou à galandage. Position de repos : ouverte, sauf si elle est fermée. */
+function portesInterieures(t, e, groupe, niveau) {
+  const o = t.ouverture;
+  const fini = finiOuverture(o);
+  const [mats, pm] = [matieresPorte(fini), matiere(fini.pm)];
+  const h = t.horiz;
+  const fixe = new THREE.Group();
+  cadre(fixe, t, e, fini.cm ? matiere(fini.cm) : (fini.modele === 'verriere' ? mats.m : M.menuiserie), t.c - 0.065, t.c + 0.065, 0.035);
+  const systeme = o.systeme || 'battant';
+  const vers = o.sens === 'voisin' ? -t.vers : t.vers;
+  const face = h ? vers : -vers; // côté où la porte s'ouvre, dans le repère du vantail
+  const base = h ? 0 : -Math.PI / 2;
   const haut = t.haut - 0.045;
-  const vers = t.ouverture.sens === 'voisin' ? -t.vers : t.vers;
-  const auDebut = t.ouverture.gonds !== 'fin';
-  const s = auDebut ? 1 : -1;
-  const pivot = new THREE.Group();
-  vantail(pivot, true, Math.min(0, s * largeur), Math.max(0, s * largeur), 0.01, haut, 0, 0.04, fini.modele, m);
-  for (const cote of [-1, 1]) poignee(pivot, true, s * (largeur - 0.05), 1.02, cote * 0.02, cote, fini.poignee, matiere(fini.pm), -s);
-  const a = auDebut ? t.a0 + 0.04 : t.a1 - 0.04;
-  const d = t.c + vers * 0.045;
-  const angle = 1.45; // porte laissée ouverte
-  if (t.horiz) {
-    pivot.position.set(a, e, d);
-    pivot.rotation.y = -s * vers * angle;
+  const auDebut = o.gonds !== 'fin';
+  const [a0, a1] = [t.a0 + 0.04, t.a1 - 0.04];
+  const vantaux = [];
+  const ajouter = (a, d, s, large, plus, { ep = 0.04, h1 = haut, prise = fini.poignee } = {}) => {
+    const g = new THREE.Group();
+    vantail(g, true, Math.min(0, s * large), Math.max(0, s * large), 0.01, h1, 0, ep, fini.modele, mats);
+    if (prise === 'cuvette') for (const k of [-1, 1]) boiteMur(g, pm, true, s * (large - 0.06) - 0.016, s * (large - 0.06) + 0.016, 0.94, 1.1, k * (ep / 2), k * (ep / 2 + 0.003));
+    else if (prise !== 'aucune') for (const k of [-1, 1]) poignee(g, true, s * (large - 0.05), 1.02, k * (ep / 2), k, prise === 'simple' || prise === 'longue' ? 'plate' : prise, pm, -s);
+    const f = fusionner(g);
+    for (const x of f.children) Object.assign(x.userData, { ouverture: o.id, niveau, vantail: vantaux.length, porte: true });
+    const pivot = new THREE.Group();
+    pivot.add(f);
+    if (h) pivot.position.set(a, e, d); else pivot.position.set(d, e, a);
+    pivot.rotation.y = base;
+    groupe.add(pivot);
+    vantaux.push({ g: pivot, base, ...plus, i: vantaux.length, id: o.id, systeme, porte: true, repos: o.fermee ? 0 : 1 });
+  };
+  if (systeme === 'coulissant') {
+    // le vantail glisse devant le mur, suspendu à un rail
+    const L = t.a1 - t.a0 + 0.08;
+    const s = auDebut ? -1 : 1;
+    const d = t.c + vers * (DEMI + 0.04);
+    const depart = t.a0 - 0.04;
+    ajouter(depart, d, 1, L, { axe: h ? 'x' : 'z', depart, course: s * L }, { h1: t.haut + 0.02, prise: 'plate' });
+    const [r0, r1] = s < 0 ? [t.a0 - 0.04 - L, t.a1 + 0.04] : [t.a0 - 0.04, t.a1 + 0.04 + L];
+    boiteMur(fixe, pm, h, r0, r1, e + t.haut + 0.04, e + t.haut + 0.07, d - 0.006, d + 0.006);
+    for (const a of [r0 + 0.06, (r0 + r1) / 2, r1 - 0.06]) boiteMur(fixe, pm, h, a - 0.012, a + 0.012, e + t.haut + 0.046, e + t.haut + 0.064, t.c + vers * DEMI, d);
+  } else if (systeme === 'galandage') {
+    const L = a1 - a0 + 0.01;
+    const s = auDebut ? -1 : 1;
+    ajouter(a0 - 0.005, t.c, 1, L, { axe: h ? 'x' : 'z', depart: a0 - 0.005, course: s * (L - 0.03) }, { ep: 0.036, prise: 'cuvette' });
+  } else if (systeme === 'double') {
+    const L = (a1 - a0) / 2 - 0.001;
+    for (const s of [1, -1]) ajouter(s > 0 ? a0 : a1, t.c + vers * 0.045, s, L, { angle: -s * face * 1.5 });
   } else {
-    pivot.position.set(d, e, a);
-    pivot.rotation.y = -Math.PI / 2 + s * vers * angle;
+    const s = auDebut ? 1 : -1;
+    ajouter(auDebut ? a0 : a1, t.c + vers * 0.045, s, a1 - a0, { angle: -s * face * 1.45 });
   }
-  g.add(pivot);
-  return g;
+  return { fixe, vantaux };
 }
 
 /** Place des vantaux coulissants le long du mur, fermés ou ouverts. */
@@ -424,7 +519,6 @@ function menuiserie(t, e) {
   const fini = finiOuverture(t.ouverture);
   const m = matiere(fini.m);
   const pm = matiere(fini.pm);
-  if (type === 'porte') return porteBattante(t, e);
   if (t.ouverture.coulisse) return coulissante(t, e, m, pm);
   if (type === 'fenetre' || type === 'portefenetre') {
     const d0 = t.c;
@@ -442,8 +536,8 @@ function menuiserie(t, e) {
     }
     poignee(g, h, vantaux === 2 ? (t.a0 + t.a1) / 2 + 0.03 : t.a1 - 0.075, type === 'portefenetre' ? e + 1 : (y0 + y1) / 2, d0 - ext * 0.015, -ext, fini.poignee === 'plate' ? 'bec' : fini.poignee, pm, 1);
   } else if (type === 'entree') {
-    cadre(g, t, e, m, t.c - 0.06, t.c + 0.06, 0.05);
-    vantail(g, h, t.a0 + 0.05, t.a1 - 0.05, y0 + 0.01, y1 - 0.05, t.c + ext * 0.02, 0.055, fini.modele, m);
+    cadre(g, t, e, fini.cm ? matiere(fini.cm) : m, t.c - 0.06, t.c + 0.06, 0.05);
+    vantail(g, h, t.a0 + 0.05, t.a1 - 0.05, y0 + 0.01, y1 - 0.05, t.c + ext * 0.02, 0.055, fini.modele, matieresPorte(fini));
     poignee(g, h, t.a1 - 0.1, e + 1, t.c - ext * 0.008, -ext, fini.poignee, pm, -1);
   } else if (type === 'garage') {
     const n = 4;
@@ -451,8 +545,6 @@ function menuiserie(t, e) {
     for (let i = 0; i < n; i += 1) {
       boiteMur(g, m, h, t.a0, t.a1, y0 + i * v + 0.012, y0 + (i + 1) * v, t.c + ext * 0.02, t.c + ext * 0.06);
     }
-  } else if (type === 'placard') {
-    throw new Error('Les portes de placard se construisent avec portesPlacard.');
   }
   return g;
 }
@@ -566,6 +658,21 @@ function escalier(projet, esc) {
   const pas = v.total / v.n;
   const U = (u) => v.debut + v.s * u;
   const XZ = (u, w) => (v.surY ? [w, U(u)] : [U(u), w]);
+  const f0 = finiEscalier(esc);
+  const mt = Object.fromEntries(Object.entries(f0).filter(([, x]) => x && x.m).map(([k, x]) => [k, matiere(x)]));
+  mt.led = matiere({ m: 'lumiere', c: '#ffe2ad' });
+  mt.lisere = matiere({ m: f0.tapism.m, c: teinter(f0.tapism.c, 0.72) });
+  /** Matière de la contremarche k, comptée depuis le haut. */
+  const contre = (k) => {
+    if (f0.motif === 'alterne') return k % 2 ? mt.contre : mt.contre2;
+    if (f0.motif === 'carreaux') return revetement('mur', { t: 'carrelage', motif: 'ciment', c: f0.contre.c, c2: f0.contre2.c, k: pas });
+    if (f0.motif === 'degrade') {
+      const t = (k - 1) / Math.max(1, v.n - 2);
+      const c = new THREE.Color(f0.contre.c).lerp(new THREE.Color(f0.contre2.c), t);
+      return matiere({ m: f0.contre.m, c: `#${c.getHexString()}` });
+    }
+    return mt.contre;
+  };
   const marche = (u0, u1, k) => {
     const haut = e + v.total - k * pas;
     // une marche prise dans le plancher s'amincit plutôt que de percer le plafond du dessous
@@ -574,8 +681,31 @@ function escalier(projet, esc) {
     const [x0, z0] = XZ(u0, v.v0 + 0.01);
     const [x1, z1] = XZ(u1, v.v1 - 0.01);
     const cible = bas > e ? amorce : g;
-    boite(cible, M.bois, x0, x1, dessous, haut, z0, z1);
-    if (bas < dessous) boite(cible, M.boisclair, x0, x1, bas, dessous, z0, z1);
+    const nez = v.s * 0.018;
+    boite(cible, mt.marche, x0, v.surY ? x1 : x1 + nez, dessous, haut, z0, v.surY ? z1 + nez : z1);
+    if (bas < dessous) boite(cible, contre(k), x0, x1, bas, dessous, z0, z1);
+    else {
+      // marche prise dans le plancher : une simple planche ferme l'espace jusqu'à la suivante
+      const plancher = e + v.hauteurBas + 0.004;
+      const y0 = u1 < v.retraitBas - 0.01 && haut - pas < plancher && haut > plancher ? plancher : haut - pas;
+      const [c0, d0] = XZ(u1 - 0.02, v.v0 + 0.01);
+      if (dessous - y0 > 0.01) boite(cible, contre(k), c0, x1, y0, dessous, d0, z1);
+    }
+    const [w0, w1] = [v.v0 + v.large * 0.17, v.v1 - v.large * 0.17];
+    if (f0.tapis) {
+      const [a0, b0] = XZ(u0, w0);
+      const [a1, b1] = XZ(u1 + 0.026, w1);
+      boite(cible, mt.tapism, a0, a1, haut - 0.002, haut + 0.009, b0, b1);
+      const [c0, d0] = XZ(u1, w0);
+      const [c1, d1] = XZ(u1 + 0.026, w1);
+      boite(cible, mt.tapism, c0, c1, Math.max(bas, haut - pas + 0.009), haut, d0, d1);
+      if (dessous - bas > 0.05) for (const w of [w0 + 0.02, w1 - 0.03]) { const [p0, q0] = XZ(u0, w); const [p1, q1] = XZ(u1 + 0.027, w + 0.01); boite(cible, mt.lisere, p0, p1, haut + 0.008, haut + 0.01, q0, q1); }
+    }
+    if (f0.led && bas < dessous) {
+      const [c0, d0] = XZ(u1, v.v0 + 0.04);
+      const [c1, d1] = XZ(u1 + 0.012, v.v1 - 0.04);
+      boite(cible, mt.led, c0, c1, dessous - 0.007, dessous - 0.001, d0, d1);
+    }
   };
   for (let k = 1; k <= v.marches; k += 1) marche((k - 1) * v.giron, k * v.giron, k);
   const uDroit = v.marches * v.giron;
@@ -601,17 +731,52 @@ function escalier(projet, esc) {
   if (v.avance > 0.2) {
     const h0 = e + v.total;
     for (const w of [v.v0 - 0.035, v.v1 + 0.035]) {
-      const poteau = (u, l, y) => { const [x, z] = XZ(u, w); boite(amorce, M.bois, x - l / 2, x + l / 2, h0, h0 + y, z - l / 2, z + l / 2); };
-      poteau(0.04, 0.08, 1);
-      const n = Math.max(2, Math.round(v.avance / 0.12));
-      for (let k = 1; k < n; k += 1) poteau(0.04 + (k * (v.avance - 0.06)) / n, 0.032, 0.9);
-      for (const [y0, y1] of [[0.06, 0.1], [0.88, 0.94]]) {
-        const [x0, z0] = XZ(0.04, w - 0.025);
-        const [x1, z1] = XZ(v.avance - 0.01, w + 0.025);
-        boite(amorce, M.bois, x0, x1, h0 + y0, h0 + y1, z0, z1);
+      const poteau = (u, l, y, m = mt.garde) => { const [x, z] = XZ(u, w); boite(amorce, m, x - l / 2, x + l / 2, h0, h0 + y, z - l / 2, z + l / 2); };
+      const lisse = (y0, y1, e2 = 0.025, m = mt.garde, d0 = 0.04) => { const [x0, z0] = XZ(d0, w - e2); const [x1, z1] = XZ(v.avance - 0.01, w + e2); boite(amorce, m, x0, x1, h0 + y0, h0 + y1, z0, z1); };
+      if (f0.style === 'plein') { lisse(0, 0.94, 0.04, mt.garde, 0); lisse(0.94, 0.965, 0.052, mt.rampem, -0.012); continue; }
+      const fin = ['fins', 'cables', 'verre'].includes(f0.style);
+      poteau(0.04, fin ? 0.036 : 0.08, fin ? 0.94 : 1);
+      if (fin) poteau(v.avance - 0.03, 0.03, 0.92);
+      if (f0.style === 'verre') lisse(0.08, 0.87, 0.005, matiere({ m: 'verre', c: '#e4f0f0' }));
+      else if (f0.style === 'cables') for (let k = 0; k < 8; k += 1) lisse(0.09 + k * 0.1, 0.095 + k * 0.1, 0.0025);
+      else {
+        const [large, ecart] = { fins: [0.014, 0.085], claustra: [0.045, 0.09] }[f0.style] || [0.032, 0.12];
+        const n = Math.max(2, Math.round(v.avance / ecart));
+        for (let k = 1; k < n; k += 1) poteau(0.04 + (k * (v.avance - 0.06)) / n, large, 0.9);
       }
+      if (!fin) lisse(0.06, 0.1);
+      else if (f0.style === 'fins') lisse(0.05, 0.066, 0.008);
+      lisse(0.89, fin ? 0.92 : 0.94, fin ? 0.018 : 0.025, f0.rampe === 'aucune' ? mt.garde : mt.rampem);
     }
   }
+  // le long de la pente : main courante et plinthe rampante
+  const pente = pas / v.giron;
+  const nezY = (u) => e + v.total - pas - (u / v.giron - 1) * pas; // ligne des nez de marche
+  const biais = (cible, m, u0, u1, w, h, l, ep) => {
+    const L = Math.hypot(u1 - u0, (u1 - u0) * pente);
+    const b = new THREE.Mesh(geoBoite(v.surY ? ep : L, l, v.surY ? L : ep), m);
+    const c = (u0 + u1) / 2;
+    const [x, z] = XZ(c, w);
+    b.position.set(x, nezY(c) + h, z);
+    const a = Math.atan(pente) * v.s;
+    if (v.surY) b.rotation.x = a; else b.rotation.z = -a;
+    cible.add(b);
+    return b;
+  };
+  const cotes = { un: [v.v0], autre: [v.v1], deux: [v.v0, v.v1] }[f0.rampe] || [];
+  for (const w of cotes) {
+    const s = w === v.v0 ? 1 : -1;
+    const [u0, u1] = [Math.max(v.retraitBas, 0) + 0.12, uDroit - 0.02];
+    biais(g, mt.rampem, u0, u1, w + s * 0.065, 0.9, 0.042, 0.042);
+    const n = Math.max(2, Math.round((u1 - u0) / 0.8));
+    for (let k = 0; k <= n; k += 1) {
+      const u = u0 + 0.1 + ((u1 - u0 - 0.2) * k) / n;
+      const [x0, z0] = XZ(u - 0.008, w + s * 0.002);
+      const [x1, z1] = XZ(u + 0.008, w + s * 0.065);
+      boite(g, mt.garde, x0, x1, nezY(u) + 0.862, nezY(u) + 0.878, z0, z1);
+    }
+  }
+  if (f0.limon) for (const w of [v.v0, v.v1]) biais(g, mt.limonm, Math.max(v.retraitBas, 0) + 0.02, uDroit, w + (w === v.v0 ? 0.013 : -0.013), -0.0, 0.3, 0.02);
   if (esc.virage) {
     // quartier tournant : trois marches rayonnantes autour du pivot
     const versDebut = esc.virage === 'O' || esc.virage === 'N';
@@ -628,6 +793,8 @@ function escalier(projet, esc) {
       pts.push(bord(t1));
       const haut = e + v.total - (v.marches + 1 + i) * pas;
       const f = new Faces();
+      const cotesM = new Faces();
+      const bande2 = new Faces();
       const P = (p, y) => {
         const [x, z] = XZ(uDroit + p[1], w0 + sg * p[0]);
         return [x, y, z];
@@ -637,14 +804,20 @@ function escalier(projet, esc) {
       for (let j = 0; j < pts.length; j += 1) {
         const A = P(pts[j], haut);
         const B = P(pts[(j + 1) % pts.length], haut);
-        f.tri(C, A, B, [0, 1, 0], [0, 0], [1, 0], [1, 1]);
+        f.tri(C, A, B, [0, 1, 0], [C[0], C[2]], [A[0], A[2]], [B[0], B[2]]);
         const n = [B[2] - A[2], 0, A[0] - B[0]];
         const m = [(A[0] + B[0]) / 2 - C[0], (A[2] + B[2]) / 2 - C[2]];
         const len = Math.hypot(n[0], n[2]) || 1;
         const q = n[0] * m[0] + n[2] * m[1] >= 0 ? 1 / len : -1 / len;
-        f.quad([A[0], e, A[2]], [B[0], e, B[2]], B, A, [n[0] * q, 0, n[2] * q]);
+        const l0 = Math.hypot(B[0] - A[0], B[2] - A[2]);
+        const y2 = haut - 0.04;
+        const N = [n[0] * q, 0, n[2] * q];
+        cotesM.quad([A[0], e, A[2]], [B[0], e, B[2]], [B[0], y2, B[2]], [A[0], y2, A[2]], N, [0, e], [l0, e], [l0, y2], [0, y2]);
+        f.quad([A[0], y2, A[2]], [B[0], y2, B[2]], B, A, N, [0, 0], [l0, 0], [l0, 0.04], [0, 0.04]);
+        if (f0.tapis) { const R = (p2) => [C[0] + (p2[0] - C[0]) * 0.72, haut + 0.008, C[2] + (p2[2] - C[2]) * 0.72]; bande2.tri([C[0], haut + 0.008, C[2]], R(A), R(B), [0, 1, 0], [C[0], C[2]], [A[0], A[2]], [B[0], B[2]]); }
       }
-      g.add(f.mesh(M.bois));
+      g.add(f.mesh(mt.marche), cotesM.mesh(contre(v.marches + 1 + i)));
+      if (bande2.p.length) g.add(bande2.mesh(mt.tapism));
       const [a, b] = [P([0, 0], 0), P(bord(t0), 0)];
       ruban(plan, [[a[0], a[2]], [b[0], b[2]]], 0.02, 0);
     }
@@ -722,17 +895,30 @@ function symbole(groupe, t, y, choisi) {
   if (type === 'porte' || type === 'entree') {
     const vers = t.ouverture.sens === 'voisin' && t.voisin ? -t.vers : t.vers;
     const debut = t.ouverture.gonds !== 'fin';
-    const a = debut ? t.a0 : t.a1;
-    const s = debut ? 1 : -1;
-    const l = t.a1 - t.a0;
+    const { systeme, fermee } = t.ouverture;
     const d = t.c + vers * DEMI;
-    trait([Q(a, d), Q(a, d + vers * l)], 0.045);
-    const pts = [];
-    for (let i = 0; i <= 14; i += 1) {
-      const k = (Math.PI / 2) * (i / 14);
-      pts.push(Q(a + s * Math.cos(k) * l, d + vers * Math.sin(k) * l));
+    const large = t.a1 - t.a0;
+    if (systeme === 'coulissant' || systeme === 'galandage') {
+      const q = systeme === 'galandage' ? t.c : d + vers * 0.04;
+      const k = fermee ? 0 : (debut ? -large : large);
+      if (systeme === 'galandage' && !fermee) ruban(groupe, [Q(t.a0 + k, q), Q(t.a1 + k, q)], 0.08, yy - 0.002, M.blanc);
+      trait([Q(t.a0 + k, q), Q(t.a1 + k, q)], 0.04);
+      const s = debut ? -1 : 1;
+      const m = (t.a0 + t.a1) / 2;
+      trait([Q(m, d + vers * 0.14), Q(m + s * large * 0.36, d + vers * 0.14)], 0.014);
+      trait([Q(m + s * (large * 0.36 - 0.07), d + vers * 0.09), Q(m + s * large * 0.36, d + vers * 0.14), Q(m + s * (large * 0.36 - 0.07), d + vers * 0.19)], 0.014);
+    } else {
+      const paires = systeme === 'double' ? [[t.a0, 1, large / 2], [t.a1, -1, large / 2]] : [[debut ? t.a0 : t.a1, debut ? 1 : -1, large]];
+      for (const [a, s, l] of paires) {
+        trait(fermee ? [Q(a, t.c), Q(a + s * l, t.c)] : [Q(a, d), Q(a, d + vers * l)], 0.045);
+        const pts = [];
+        for (let i = 0; i <= 14; i += 1) {
+          const k = (Math.PI / 2) * (i / 14);
+          pts.push(Q(a + s * Math.cos(k) * l, d + vers * Math.sin(k) * l));
+        }
+        trait(pts, fermee ? 0.008 : 0.016);
+      }
     }
-    trait(pts, 0.016);
   } else if (t.ouverture.coulisse) {
     trait([Q(t.a0, d0), Q(t.a1, d0)]);
     trait([Q(t.a0, d1), Q(t.a1, d1)]);
@@ -885,13 +1071,13 @@ export function construire(projet, selection) {
       tableau(lot(mur.t === 'peinture' ? revetement('mur', mur) : M.mur), lot(fin.sol ? revetement('sol', fin.sol) : M.sol), t, e,
         t.c - (dehors < 0 ? FACADE : DEMI), t.c + (dehors > 0 ? FACADE : DEMI), perces);
       let brutes;
-      if (t.ouverture.type === 'placard') {
-        const q = portesPlacard(t, e, g.objets, i);
+      if (['placard', 'porte'].includes(t.ouverture.type)) {
+        const q = (t.ouverture.type === 'porte' ? portesInterieures : portesPlacard)(t, e, g.objets, i);
         brutes = q.fixe;
         vantaux.push(...q.vantaux);
       } else brutes = menuiserie(t, e);
       const m = fusionner(brutes);
-      for (const x of m.children) { x.userData.ouverture = t.ouverture.id; x.userData.niveau = i; }
+      for (const x of m.children) { x.userData.ouverture = t.ouverture.id; x.userData.niveau = i; if (t.ouverture.type === 'porte') x.userData.porte = true; }
       g.objets.add(m);
       if (dehors) g.facades.push({ objets: [m], horiz: t.horiz, c: t.c, dehors });
       symbole(g.plan, t, e + H + 0.02, selection.niveau === i && selection.ouverture === t.ouverture.id);
@@ -906,8 +1092,11 @@ export function construire(projet, selection) {
   for (const esc of projet.escaliers) {
     const r = escalier(projet, esc);
     if (!r) continue;
-    racine.add(fusionner(r.g));
-    niveaux[r.iBas + 1].tout.add(fusionner(r.amorce));
+    for (const [ou, x, i] of [[racine, r.g, r.iBas], [niveaux[r.iBas + 1].tout, r.amorce, r.iBas + 1]]) {
+      const f = fusionner(x);
+      for (const o of f.children) { o.userData.escalier = esc.id; o.userData.niveau = i; }
+      ou.add(f);
+    }
     for (const i of [r.iBas, r.iBas + 1]) {
       const y = elevation(projet, i) + projet.niveaux[i].hauteur;
       const p = i === r.iBas ? r.plan : r.plan.clone();

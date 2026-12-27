@@ -1,15 +1,15 @@
 /* Affichage : caméras, gestes, visite à pied, étiquettes et capture d'image. */
 import * as THREE from '../vendor/three/three.min.js';
 import { OrbitControls } from '../vendor/three/three.min.js';
-import { COTES, DEMI, dimensions, elevation, foyer, horizontal, ligne, net, resoudre, tremies } from './plan.js?v=17';
-import { construire, detruire, emprise } from './scene.js?v=17';
-import { choisir, etat, meubleActif, modifier, niveauActif, pieceActive, prevenir } from './etat.js?v=17';
-import { creerReflets, purger } from './matieres.js?v=17';
-import { modele } from './catalogue.js?v=17';
-import { actionner, avancerPortes, chaqueObjet, fermerPortes, lampes, majMobilier, nbPortes, objetDe, projections, situer } from './mobilier.js?v=17';
-import { PART_CERCLE, imageProjetee } from './projections.js?v=17';
-import { altitude, amener, attacher, bornesTaille, demi, position, suivre } from './placement.js?v=17';
-import { initVignettes } from './vignettes.js?v=17';
+import { COTES, DEMI, dimensions, elevation, foyer, horizontal, ligne, net, resoudre, tremies } from './plan.js?v=18';
+import { construire, detruire, emprise } from './scene.js?v=18';
+import { choisir, etat, meubleActif, modifier, niveauActif, pieceActive, prevenir } from './etat.js?v=18';
+import { creerReflets, purger } from './matieres.js?v=18';
+import { modele } from './catalogue.js?v=18';
+import { actionner, avancerPortes, chaqueObjet, fermerPortes, lampes, majMobilier, nbPortes, objetDe, projections, situer } from './mobilier.js?v=18';
+import { PART_CERCLE, imageProjetee } from './projections.js?v=18';
+import { aimanterAngle, altitude, amener, attacher, bornesTaille, demi, position, suivre } from './placement.js?v=18';
+import { initVignettes } from './vignettes.js?v=18';
 
 const FOND = '#e6ebea';
 const CIEL = '#cfe2ec';
@@ -41,6 +41,7 @@ let glisse = null;
 let empreinte = '';
 const taillers = {};
 let etirer = null;
+let film = null; // visite filmée en cours
 const DUREE_MUR = 10000;
 const transparents = { actif: false, pans: new Set(), minuteur: 0, prevenir: () => {} };
 const mobilier = [];
@@ -124,12 +125,14 @@ export function initVue(elements, actions) {
   scene.add(cadreMeuble);
   for (const cote of COTES) creerPoignee(cote);
   for (const t of TAILLES) creerTaille(t);
+  creerTour();
   gestes();
   new ResizeObserver(taille).observe(hote);
   taille();
 }
 
 function taille() {
+  if (film && film.dim) return; // la vidéo garde sa taille jusqu'au bout
   const l = hote.clientWidth;
   const h = hote.clientHeight;
   if (!l || !h) return;
@@ -333,7 +336,7 @@ function visibilites() {
     g.enveloppe.visible = v === 'visite' || (v === '3d' && i < etat.niveau);
     for (const f of g.facades) for (const o of f.objets) o.visible = true;
   });
-  mobilier.forEach((g, i) => { g.visible = i === etat.niveau; });
+  mobilier.forEach((g, i) => { g.visible = Boolean(film) || i === etat.niveau; });
   // un coffrage de plafond cacherait la cuisine vue d'en haut
   chaqueObjet((o, id) => { o.racine.visible = !o.masque && (v === 'visite' || !o.mod.voileHaut || id === etat.meuble); });
   terrain.visible = v === 'visite';
@@ -388,7 +391,7 @@ export function changerVue() {
 function rendre(temps) {
   demande = false;
   if (!maison) return;
-  if (etat.vue === 'visite') avancer(temps);
+  if (film) { if (!filmer()) return; } else if (etat.vue === 'visite') avancer(temps);
   const c = camera();
   if (etat.vue === '3d') {
     for (const f of maison.niveaux[etat.niveau].facades) {
@@ -405,7 +408,69 @@ function rendre(temps) {
   }
   majCadre();
   renderer.render(scene, c);
+  if (film) { film.surImage(renderer.domElement, film.image, film.i); dessiner(); return; }
   placerCalque();
+}
+
+/* ---------- visite filmée ---------- */
+/** Joue une suite d'images. taille : [l, h] de la vidéo, ou null pour remplir l'écran. */
+export function lancerFilm(images, cadence, { taille: dim, surImage, surFin }) {
+  remettreMurs();
+  film = { images, cadence, dim, surImage, surFin, t0: 0, i: 0, image: images[0], niveau: etat.niveau, piece: visite.piece };
+  visite.anim = null;
+  if (dim) {
+    const [l, h] = dim;
+    renderer.setPixelRatio(1);
+    renderer.setSize(l, h, false);
+    const k = Math.min(hote.clientWidth / l, hote.clientHeight / h);
+    Object.assign(renderer.domElement.style, { width: `${Math.floor(l * k)}px`, height: `${Math.floor(h * k)}px`, margin: 'auto' });
+    camVisite.aspect = l / h;
+    camVisite.fov = l < h ? 78 : 66;
+    camVisite.updateProjectionMatrix();
+  }
+  poserVantaux();
+  visibilites();
+  dessiner();
+}
+export function arreterFilm(raison = 'arret') {
+  if (!film) return;
+  const f = film;
+  film = null;
+  etat.niveau = f.niveau;
+  visite.piece = f.piece;
+  if (f.dim) {
+    renderer.domElement.style.margin = '';
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    taille();
+  }
+  poserVantaux();
+  visibilites();
+  eclairer();
+  f.surFin(raison);
+}
+/** Place la caméra sur l'image du moment. Renvoie faux quand la visite est finie. */
+function filmer() {
+  const t = performance.now();
+  if (!film.t0) film.t0 = t;
+  const p = ((t - film.t0) / 1000) * film.cadence;
+  const n = film.images.length;
+  if (p >= n - 1) { arreterFilm('fin'); return false; }
+  const i = Math.floor(p);
+  const [a, b] = [film.images[i], film.images[i + 1]];
+  const k = b.coupe ? 0 : p - i;
+  const m = (cle) => a[cle] + (b[cle] - a[cle]) * k;
+  film.i = i;
+  film.image = a;
+  camVisite.position.set(m('x'), m('z'), m('y'));
+  camVisite.rotation.set(m('site'), m('cap'), 0);
+  [visite.x, visite.y] = [a.x, a.y];
+  if (a.niveau !== etat.niveau || a.piece !== visite.piece) {
+    etat.niveau = a.niveau;
+    visite.piece = a.piece;
+    visibilites();
+    if (etat.soir) eclairer();
+  }
+  return true;
 }
 
 const point = new THREE.Vector3();
@@ -455,6 +520,7 @@ function placerCalque() {
   }
   placerOutils();
   placerTailles();
+  placerTour();
   const piece = enPlan && etat.onglet === 'plan' && !etat.meuble ? pieceActive() : null;
   for (const cote of COTES) {
     const b = poignees[cote];
@@ -604,6 +670,91 @@ function placerTailles() {
     b.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%) rotate(${Math.atan2(dy, dx).toFixed(3)}rad)`;
   }
 }
+/* ---------- rotation du meuble choisi, au doigt ---------- */
+let tour = null;
+let bTour = null;
+function placerTour() {
+  const m = meubleActif();
+  bTour.hidden = !m || m.fixe || Boolean(glisse || etirer) || etat.vue === 'visite' || modele(m.modele).pose === 'mur';
+  if (bTour.hidden) return;
+  // au coin avant droit, un peu à l'écart
+  const p = position(etat.projet, niveauActif(), m);
+  const y = elevation(etat.projet, etat.niveau) + altitude(etat.projet, niveauActif(), m);
+  const a = (m.rot * Math.PI) / 180;
+  const [u, v] = [m.dim[0] / 2, m.dim[1] / 2];
+  const c = ecran(p.x, y, p.y);
+  const s = ecran(p.x + u * Math.cos(a) + v * Math.sin(a), y, p.y - u * Math.sin(a) + v * Math.cos(a));
+  const [dx, dy] = [s.x - c.x, s.y - c.y];
+  const l = Math.hypot(dx, dy) || 1;
+  const x = Math.min(Math.max(s.x + (dx / l) * 34, 26), hote.clientWidth - 26);
+  const z = Math.min(Math.max(s.y + (dy / l) * 34, 26), hote.clientHeight - 26);
+  bTour.style.transform = `translate(${x.toFixed(1)}px, ${z.toFixed(1)}px) translate(-50%, -50%)`;
+}
+/** Direction du doigt autour du centre du meuble, sur le sol. */
+function directionDoigt(ev) {
+  viser(ev);
+  const q = pointVise({ modele: meubleActif().modele, piece: null }, tour.base);
+  return q ? Math.atan2(q.y - tour.y, q.x - tour.x) : null;
+}
+function creerTour() {
+  bTour = document.createElement('button');
+  bTour.type = 'button';
+  bTour.id = 'poignee-tour';
+  bTour.className = 'poignee tour';
+  bTour.hidden = true;
+  bTour.setAttribute('aria-label', 'Orienter le meuble');
+  calque.append(bTour);
+  const finir = (garder) => {
+    if (!tour) return;
+    const { avant, bouge } = tour;
+    tour = null;
+    const n = niveauActif();
+    const apres = JSON.parse(JSON.stringify(n.meubles));
+    n.meubles = JSON.parse(avant);
+    if (bouge && garder) modifier(() => { niveauActif().meubles = apres; });
+    else { majMobilier(etat.projet, mobilier); dessiner(); }
+  };
+  bTour.addEventListener('pointerdown', (ev) => {
+    const m = meubleActif();
+    if (!m || !ev.isPrimary) return;
+    ev.preventDefault();
+    bTour.setPointerCapture(ev.pointerId);
+    const n = niveauActif();
+    const p = position(etat.projet, n, m);
+    tour = { x: p.x, y: p.y, base: elevation(etat.projet, etat.niveau) + altitude(etat.projet, n, m), rot: m.rot, avant: JSON.stringify(n.meubles), liens: attacher(etat.projet, n, m), bouge: false };
+    tour.a = directionDoigt(ev);
+  });
+  bTour.addEventListener('pointermove', (ev) => {
+    if (!tour) return;
+    const a = directionDoigt(ev);
+    if (a === null || tour.a === null) return;
+    const m = meubleActif();
+    const rot = aimanterAngle(tour.rot - ((a - tour.a) * 180) / Math.PI);
+    if (!tour.bouge && rot === aimanterAngle(tour.rot)) return;
+    tour.bouge = true;
+    m.rot = rot;
+    m.libre = true;
+    suivre(etat.projet, niveauActif(), m, tour.liens);
+    bouger(tour.liens);
+    surTaille(`${modele(m.modele).nom} : ${rot}°`);
+  });
+  bTour.addEventListener('pointerup', () => finir(true));
+  bTour.addEventListener('pointercancel', () => finir(false));
+  bTour.addEventListener('keydown', (ev) => {
+    const pas = { ArrowLeft: 5, ArrowUp: 5, ArrowRight: -5, ArrowDown: -5 }[ev.key];
+    if (!pas || !meubleActif()) return;
+    ev.preventDefault();
+    const id = etat.meuble;
+    modifier((p) => {
+      const n = p.niveaux[etat.niveau];
+      const m = n.meubles.find((q) => q.id === id);
+      const liens = attacher(p, n, m);
+      m.rot = (((m.rot + pas) % 360) + 360) % 360;
+      m.libre = true;
+      suivre(p, n, m, liens);
+    }, `${id}-tour`);
+  });
+}
 /** Change une dimension en gardant le bord opposé en place. */
 export function changerTaille(projet, n, m, t, valeur) {
   const mod = modele(m.modele);
@@ -694,6 +845,9 @@ function ouvertureTouchee(h) {
   const u = h && h.object.userData;
   return u && u.ouverture && u.niveau === etat.niveau ? u.ouverture : null;
 }
+let surEscalier = () => {};
+/** Prévient quand on touche l'escalier. */
+export function ecouterEscalier(fn) { surEscalier = fn; }
 let surFoyer = () => {};
 /** Prévient quand on touche la cheminée. */
 export function ecouterFoyer(fn) { surFoyer = fn; }
@@ -814,7 +968,7 @@ function poserVantaux() {
   if (!maison) return;
   for (const v of maison.vantaux) {
     const q = battants.get(`${v.id}/${v.i}`);
-    const k = q ? q.k * q.k * (3 - 2 * q.k) : 0;
+    const k = q ? q.k * q.k * (3 - 2 * q.k) : (v.porte && film ? 1 : v.repos || 0);
     if (v.axe) v.g.position[v.axe] = v.depart + v.course * k;
     else v.g.rotation.y = v.base + v.angle * k;
     if (v.second) v.second.rotation.y = v.angle2 * k;
@@ -823,14 +977,29 @@ function poserVantaux() {
 function avancerVantaux(pas) {
   if (!battants.size) return false;
   let bouge = false;
+  const repos = new Map(maison.vantaux.map((v) => [`${v.id}/${v.i}`, v.repos || 0]));
   for (const [cle, q] of battants) {
     q.k = q.but ? Math.min(1, q.k + pas) : Math.max(0, q.k - pas);
     if (q.k !== q.but) bouge = true;
-    else if (!q.but) battants.delete(cle);
+    else if (q.but === (repos.get(cle) || 0)) battants.delete(cle);
   }
   poserVantaux();
   return bouge;
 }
+/** Ferme ou ouvre des portes entre les pièces, dans toutes les vues. Ce choix est enregistré avec le projet. */
+export function fermerPiece(ids, fermer) {
+  const liste = new Set([ids].flat());
+  for (const v of maison.vantaux) {
+    if (!liste.has(v.id)) continue;
+    const cle = `${v.id}/${v.i}`;
+    battants.set(cle, { k: battants.has(cle) ? battants.get(cle).k : v.repos, but: fermer ? 0 : 1 });
+  }
+  modifier((p) => { for (const n of p.niveaux) for (const o of n.ouvertures) if (liste.has(o.id)) { if (fermer) o.fermee = true; else delete o.fermee; } });
+  lancerPortes();
+}
+let surPorte = () => {};
+/** Prévient quand on vient de manœuvrer une porte ou un placard du doigt. */
+export function ecouterPorte(fn) { surPorte = fn; }
 export const placardOuvert = (id) => maison.vantaux.some((v) => v.id === id && battants.has(`${id}/${v.i}`) && battants.get(`${id}/${v.i}`).but === 1);
 /** Ouvre ou ferme les portes d'un placard : une seule (i) ou toutes. */
 export function ouvrirPlacard(id, i = null, oui = null) {
@@ -880,7 +1049,7 @@ function meubleSous(ev) {
       const [l, q] = [Math.max(m.dim[0] / 2, 0.13), Math.max(m.dim[1] / 2, 0.13)];
       if (u > l || v > q) continue;
       const mod = modele(m.modele);
-      const note = (mod.tapis ? 100 : 0) + (m.id === etat.meuble ? -50 : 0) + l * q;
+      const note = (mod.tapis ? 100 : 0) - (m.sur ? 20 : 0) + (m.id === etat.meuble ? -50 : 0) + l * q;
       if (!choix || note < choix.note) choix = { note, id: m.id };
     }
     return choix ? choix.id : null;
@@ -1028,7 +1197,9 @@ function toucher(ev) {
   }
   const touches = rayon.intersectObject(maison.racine, true).filter((h) => h.object.visible && h.object.parent.visible && !h.object.userData.plein);
   if (etat.vue === '3d') {
-    const porte = ouvertureTouchee(touches.find((q) => q.object.userData.piece || q.object.userData.ouverture));
+    const porte = ouvertureTouchee(touches.find((q) => q.object.userData.piece || q.object.userData.ouverture || q.object.userData.escalier));
+    const marche = touches.find((q) => q.object.userData.piece || q.object.userData.ouverture || q.object.userData.escalier);
+    if (marche && marche.object.userData.escalier) { surEscalier(marche.object.userData.escalier); return; }
     if (porte) { surOuverture(porte); return; }
     const h = touches.find((q) => q.object.userData.piece);
     if (h && h.object.userData.cheminee) { surFoyer(h.object.userData.piece); return; }
@@ -1039,7 +1210,14 @@ function toucher(ev) {
   if (etat.meuble) choisir(null);
   const h = touches[0];
   if (h && h.object.userData.cheminee) { surFoyer(h.object.userData.piece); return; }
-  if (ouvertureTouchee(h) && h.object.userData.vantail !== undefined) { ouvrirPlacard(h.object.userData.ouverture, h.object.userData.vantail); return; }
+  if (h && h.object.userData.escalier) { surEscalier(h.object.userData.escalier); return; }
+  if (ouvertureTouchee(h) && (h.object.userData.vantail !== undefined || h.object.userData.porte)) {
+    const { ouverture, vantail, porte } = h.object.userData;
+    if (porte) fermerPiece(ouverture, !niveauActif().ouvertures.find((o) => o.id === ouverture).fermee);
+    else ouvrirPlacard(ouverture, vantail);
+    surPorte(ouverture);
+    return;
+  }
   if (ouvertureTouchee(h)) { surOuverture(h.object.userData.ouverture); return; }
   if (h && h.object.userData.sol && h.object.userData.niveau === etat.niveau && permis(h.point.x, h.point.z)) {
     visite.anim = { x0: visite.x, y0: visite.y, x1: h.point.x, y1: h.point.z, t0: performance.now(), duree: 650 };
@@ -1052,7 +1230,7 @@ function gestes() {
   const doigts = new Map();
   let tape = null;
   // le meuble choisi passe avant la caméra
-  hote.addEventListener('pointerdown', debutGlisse, true);
+  hote.addEventListener('pointerdown', (ev) => { if (film && ev.target === el) ev.stopPropagation(); else debutGlisse(ev); }, true);
   hote.addEventListener('pointermove', suiteGlisse, true);
   hote.addEventListener('pointerup', finGlisse, true);
   hote.addEventListener('pointercancel', finGlisse, true);
@@ -1092,6 +1270,7 @@ function gestes() {
   });
   window.addEventListener('keyup', (ev) => { if (noms[ev.key]) visite.touches.delete(noms[ev.key]); });
   window.addEventListener('blur', () => visite.touches.clear());
+  document.addEventListener('visibilitychange', () => { if (document.hidden) arreterFilm('cache'); });
 }
 
 /* ---------- visite ---------- */
@@ -1108,7 +1287,7 @@ function permis(x, y) {
     if (x > r.x0 + RAYON && x < r.x1 - RAYON && y > r.y0 + RAYON && y < r.y1 - RAYON) return true;
   }
   return n.ouvertures.some((o) => {
-    if (!['porte', 'passage', 'arche'].includes(o.type)) return false;
+    if (!['porte', 'passage', 'arche'].includes(o.type) || o.fermee) return false;
     const t = resoudre(etat.projet, n, o);
     if (!t || !t.voisin || t.voisin.type === 'escalier' || t.piece.type === 'escalier') return false;
     const [a, d] = t.horiz ? [x, y] : [y, x];
@@ -1123,7 +1302,7 @@ function acces(piece) {
     && ((t.piece === piece && t.voisin) || t.voisin === piece)) || null;
 }
 export function placardsVisitables() {
-  return niveauActif().pieces.filter((p) => p.type === 'placard' && acces(p));
+  return niveauActif().pieces.filter((p) => ['placard', 'escalier'].includes(p.type) && acces(p));
 }
 /** Se place devant un placard, face à lui, et l'ouvre. */
 function entrerPlacard(piece) {
@@ -1137,7 +1316,8 @@ function entrerPlacard(piece) {
     [x, y] = t.horiz ? [a, t.c + s * recul] : [t.c + s * recul, a];
     if (permis(x, y)) break;
   }
-  Object.assign(visite, { x, y, cap: t.horiz ? Math.atan2(0, s) : Math.atan2(s, 0), site: -0.2, anim: null, surSeuil: false, placard: piece.id });
+  const marches = piece.type === 'escalier' ? (etat.projet.escaliers.some((q) => q.haut === piece.id) ? -0.72 : 0.02) : -0.2;
+  Object.assign(visite, { x, y, cap: t.horiz ? Math.atan2(0, s) : Math.atan2(s, 0), site: marches, anim: null, surSeuil: false, placard: piece.id });
   signalerPiece(devant.id);
   if (etat.meuble === null) etat.piece = piece.id;
   if (t.ouverture.type === 'placard') ouvrirPlacard(t.ouverture.id, null, true);
@@ -1148,7 +1328,7 @@ function entrerPlacard(piece) {
 
 /** Place le visiteur dans une pièce, dos au coin, tourné vers le centre. */
 export function entrer(id) {
-  const reduit = niveauActif().pieces.find((p) => p.id === id && p.type === 'placard');
+  const reduit = niveauActif().pieces.find((p) => p.id === id && ['placard', 'escalier'].includes(p.type));
   if (reduit && entrerPlacard(reduit)) return;
   visite.placard = null;
   const liste = piecesVisitables();
@@ -1166,7 +1346,7 @@ export function entrer(id) {
     .map((t) => (t.horiz ? [(t.a0 + t.a1) / 2, t.c] : [t.c, (t.a0 + t.a1) / 2]));
   // portes ouvertes qui empiètent dans la pièce
   const battants = n.ouvertures.map((o) => resoudre(etat.projet, n, o))
-    .filter((t) => t && t.ouverture.type === 'porte' && (t.ouverture.sens === 'voisin' ? t.voisin : t.piece) === piece)
+    .filter((t) => t && t.ouverture.type === 'porte' && !t.ouverture.fermee && !['coulissant', 'galandage'].includes(t.ouverture.systeme) && (t.ouverture.sens === 'voisin' ? t.voisin : t.piece) === piece)
     .map((t) => {
       const a = t.ouverture.gonds === 'fin' ? t.a1 : t.a0;
       const vers = t.ouverture.sens === 'voisin' ? -t.vers : t.vers;
@@ -1179,7 +1359,8 @@ export function entrer(id) {
       .find((q) => q && q.voisin && (q.piece === piece || q.voisin === piece) && ['porte', 'passage', 'arche'].includes(q.ouverture.type));
     if (t) {
       const a = (t.a0 + t.a1) / 2;
-      const recul = t.c + 0.25 * Math.sign(t.c - (t.horiz ? cy : cx));
+      // porte fermée : on reste à l'intérieur, dos à elle
+      const recul = t.c + 0.25 * Math.sign(t.c - (t.horiz ? cy : cx)) * (t.ouverture.fermee ? -1 : 1);
       choix = { x: t.horiz ? a : recul, y: t.horiz ? recul : a, note: Infinity };
     }
   }

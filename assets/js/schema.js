@@ -1,9 +1,9 @@
 /* Contrôle des fichiers importés. Rien n'est repris tel quel : chaque champ
    attendu est vérifié puis recopié, le reste est ignoré. */
-import { COTES, FORMES_CHEMINEE, OUVERTURES, coherent } from './plan.js?v=17';
-import { MATIERES, REVETEMENTS } from './matieres.js?v=17';
-import { PARTIES, modele } from './catalogue.js?v=17';
-import { COULISSES, PARTIES_CHEMINEE, FACADES, INTERRUPTEURS, PLINTHES, POIGNEES, POIGNEES_CUISINE, POIGNEES_PLACARD, PORTES, SYSTEMES } from './finitions.js?v=17';
+import { COTES, FORMES_CHEMINEE, OUVERTURES, coherent } from './plan.js?v=18';
+import { MATIERES, REVETEMENTS } from './matieres.js?v=18';
+import { PARTIES, modele } from './catalogue.js?v=18';
+import { COULISSES, GARDES, MATIERES_ESCALIER, MOTIFS_CONTREMARCHE, PARTIES_CHEMINEE, FACADES, INTERRUPTEURS, PLINTHES, POIGNEES, POIGNEES_CUISINE, POIGNEES_PLACARD, PORTES, RAMPES, SYSTEMES, SYSTEMES_PORTE } from './finitions.js?v=18';
 
 const FORMAT = 'amenagement-maison';
 
@@ -67,7 +67,7 @@ function lireFini(v) {
   if (parmi(PORTES, v.modele)) f.modele = v.modele;
   if (parmi(POIGNEES, v.poignee) || parmi(POIGNEES_PLACARD, v.poignee)) f.poignee = v.poignee;
   if (choixMatiere(v.m)) f.m = choixMatiere(v.m);
-  if (choixMatiere(v.pm)) f.pm = choixMatiere(v.pm);
+  for (const k of ['pm', 'pn', 'cm']) if (choixMatiere(v[k])) f[k] = choixMatiere(v[k]);
   return Object.keys(f).length ? f : null;
 }
 
@@ -78,6 +78,17 @@ function lireCheminee(v) {
   const f = {};
   if (parmi(FORMES_CHEMINEE, v.forme)) f.forme = v.forme;
   if (Object.keys(mat).length) f.mat = mat;
+  return Object.keys(f).length ? f : null;
+}
+
+function lireEscalier(v) {
+  if (!v || typeof v !== 'object') return null;
+  const f = {};
+  for (const k of Object.keys(MATIERES_ESCALIER)) if (choixMatiere(v[k])) f[k] = choixMatiere(v[k]);
+  if (parmi(MOTIFS_CONTREMARCHE, v.motif)) f.motif = v.motif;
+  if (parmi(GARDES, v.style)) f.style = v.style;
+  if (parmi(RAMPES, v.rampe)) f.rampe = v.rampe;
+  for (const k of ['tapis', 'limon', 'led']) if (typeof v[k] === 'boolean') f[k] = v[k];
   return Object.keys(f).length ? f : null;
 }
 
@@ -141,6 +152,8 @@ export function valider(brut) {
         return {
           ...(fini ? { fini } : {}),
           ...(o.type === 'placard' && parmi(SYSTEMES, o.systeme) && o.systeme !== 'battant' ? { systeme: o.systeme } : {}),
+          ...(o.type === 'porte' && parmi(SYSTEMES_PORTE, o.systeme) && o.systeme !== 'battant' ? { systeme: o.systeme } : {}),
+          ...(o.type === 'porte' && o.fermee === true ? { fermee: true } : {}),
           ...(o.type === 'placard' && Number.isInteger(o.vantaux) && o.vantaux >= 1 && o.vantaux <= 6 ? { vantaux: o.vantaux } : {}),
           ...(vitree && parmi(COULISSES, o.coulisse) && o.coulisse !== 'battant' ? { coulisse: o.coulisse, ...(o.ouvert === true ? { ouvert: true } : {}) } : {}),
           id: unique(o.id, 'une ouverture'),
@@ -184,7 +197,11 @@ export function valider(brut) {
           mat
         };
         if (typeof m.z === 'number' && Number.isFinite(m.z)) q.z = Math.min(6, Math.max(0, m.z));
+        else if (m.sur === true) q.sur = true;
         if (m.libre === true) q.libre = true;
+        const opt = {};
+        for (const [k, [, choix, depart]] of Object.entries(mod.reglages || {})) if (m.opt && parmi(choix, m.opt[k]) && m.opt[k] !== depart) opt[k] = m.opt[k];
+        if (Object.keys(opt).length) q.opt = opt;
         if (m.fixe === true) q.fixe = true;
         if (m.masque === true) q.masque = true;
         if (m.halo && typeof m.halo === 'object') {
@@ -201,6 +218,7 @@ export function valider(brut) {
     id: unique(e.id, 'un escalier'),
     bas: identifiant(e.bas, 'un escalier'),
     haut: identifiant(e.haut, 'un escalier'),
+    ...(lireEscalier(e.fini) ? { fini: lireEscalier(e.fini) } : {}),
     sens: COTES.includes(e.sens) ? e.sens : 'S',
     virage: COTES.includes(e.virage) ? e.virage : null,
     ...(typeof e.avance === 'number' && e.avance > 0 && e.avance <= 2 ? { avance: e.avance } : {}),

@@ -17,7 +17,7 @@ export function pieds(a, lot, l, p, h, { style = 'droit', retrait = 0.04, r = 0.
     }
   }
 }
-function poignee(a, lot, x, y, z, style, sens) {
+export function poignee(a, lot, x, y, z, style, sens) {
   if (style === 'aucune' || style === 'gorge') return;
   if (style === 'rainuree') barreRainuree(a, lot, x, y, z, sens);
   else if (style === 'bouton') a.cyl(lot, x, y - 0.012, z + 0.012, 0.013, 0.013, 0.024, 12, false, PI / 2);
@@ -46,7 +46,7 @@ function barreRainuree(a, lot, x, y, z, sens, long = 0.17) {
   }
 }
 /** Façade de porte ou de tiroir, centrée en x, posée sur z. */
-function facade(a, lot, x, y, z, l, h, style = 'lisse', cadre = lot) {
+export function facade(a, lot, x, y, z, l, h, style = 'lisse', cadre = lot) {
   const j = 0.002;
   const [w, k] = [l - 2 * j, h - 2 * j];
   if (style === 'cadre' || style === 'cannage' || style === 'vitre') {
@@ -1320,26 +1320,6 @@ export const FABRIQUE = {
       cuvette(a, pts, z1 - lg, [[0.66, 0, 0.72], [0.62, 0.05, 0.68], [0.62, 0.16, 0.68], [0.8, 0.27, 0.86], [0.98, 0.35, 1], [1, c, 1]]);
     }
     a.plaque('ceramique', pts.map(([x, z]) => [x * 1.02, z]), c + 0.004, 0.035, 0.012);
-  },
-  douche(a, { l, p, h }, o) {
-    a.boite('receveur', 0, 0, 0, l, 0.03, p);
-    a.boite('robinet', l * 0.3, 0.03, 0, 0.09, 0.003, 0.09);
-    // paroi vitrée en façade ; ouverture d'un côté
-    const lv = o.cabine ? l : l * 0.62;
-    a.boite('verre', -l / 2 + lv / 2, 0.03, p / 2 - 0.02, lv, h - 0.04, 0.008);
-    a.boite('metal', -l / 2 + lv / 2, h - 0.02, p / 2 - 0.02, lv, 0.02, 0.02);
-    a.boite('metal', -l / 2 + 0.01, 0.03, p / 2 - 0.02, 0.02, h - 0.04, 0.02);
-    if (o.verriere) { for (const y of [0.55, 1.1, 1.62]) a.boite('metal', -l / 2 + lv / 2, y, p / 2 - 0.02, lv, 0.016, 0.018); for (const k of [0.5, 1]) a.boite('metal', -l / 2 + lv * k - 0.01, 0.03, p / 2 - 0.02, 0.018, h - 0.04, 0.018); }
-    if (o.cabine) { a.boite('verre', l / 2 - 0.02, 0.03, 0, 0.008, h - 0.04, p - 0.04); a.boite('metal', l / 2 - 0.02, h - 0.02, 0, 0.02, 0.02, p - 0.04); a.boite('metal', 0.1, 0.9, p / 2 + 0.005, 0.016, 0.25, 0.016); }
-    // colonne de douche au fond
-    const x = o.cabine ? 0 : -l / 2 + min(0.45, l * 0.35);
-    const z = -p / 2 + 0.05;
-    a.tige('robinet', [x, 1.0, z], [x, h - 0.12, z], 0.011);
-    a.tube('robinet', [[x, h - 0.14, z], [x, h - 0.05, z + 0.03], [x, h - 0.04, z + 0.2], [x, h - 0.07, z + 0.32]], 0.011, 14, 8);
-    a.cyl('robinet', x, h - 0.1, z + 0.32, 0.12, 0.12, 0.012, 28);
-    a.cyl('robinet', x, 1.0, z, 0.022, 0.022, 0.26, 14, false, 0, PI / 2);
-    a.tube('robinet', [[x + 0.03, 1.12, z + 0.01], [x + 0.16, 0.72, z + 0.05], [x + 0.17, 1.2, z + 0.04], [x + 0.03, 1.55, z + 0.05]], 0.007, 22, 6);
-    a.cyl('robinet', x, 1.54, z + 0.055, 0.03, 0.045, 0.02, 16, false, 0.9);
   },
   baignoire(a, { l, p, h }, o) {
     if (o.ilot) {
